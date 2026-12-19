@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,11 +15,13 @@ import (
 const appName = "brew-map"
 
 func main() {
-	port := flag.Int("port", 8765, "port to listen on")
-	port = flag.Int("p", 8765, "port to listen on")
+	var port int
+	var refresh bool
+	flag.IntVar(&port, "port", 8765, "port to listen on")
+	flag.IntVar(&port, "p", 8765, "port to listen on")
 	cacheDir := flag.String("cache-dir", "", "cache folder (default: your OS cache folder)")
-	refresh := flag.Bool("refresh", false, "re-read Homebrew at startup even if a cache exists")
-	refresh = flag.Bool("r", false, "re-read Homebrew at startup even if a cache exists")
+	flag.BoolVar(&refresh, "refresh", false, "re-read Homebrew at startup even if a cache exists")
+	flag.BoolVar(&refresh, "r", false, "re-read Homebrew at startup even if a cache exists")
 	flag.Parse()
 
 	dir, err := resolveCacheDir(*cacheDir)
@@ -30,21 +31,19 @@ func main() {
 	}
 
 	store := NewStore(filepath.Join(dir, "graph.json"))
-	at, err := store.LoadFromDisk()
-	if err == nil && !*refresh {
+	if refresh {
+		log.Println("--refresh: ignoring the saved cache; Homebrew will be read on the first request")
+	} else if at, err := store.LoadFromDisk(); err == nil {
 		log.Printf("using cache from %s (%s)", at.Local().Format("2006-01-02 15:04"), ago(at))
 	} else {
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if !errors.Is(err, fs.ErrNotExist) {
 			log.Printf("ignoring cache: %v", err)
 		}
-		log.Println("reading Homebrew...")
-		if _, err := store.Refresh(context.TODO()); err != nil {
-			log.Printf("could not read Homebrew: %v", err)
-		}
+		log.Println("no usable cache; Homebrew will be read on the first request")
 	}
 
 	srv := &http.Server{
-		Addr:              fmt.Sprintf("127.0.0.1:%d", *port),
+		Addr:              fmt.Sprintf("127.0.0.1:%d", port),
 		Handler:           newHandler(store),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

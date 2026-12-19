@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json/v2"
 	"log"
 	"net"
 	"net/http"
+	"strings"
 )
 
 const csp = "default-src 'none'; " +
@@ -23,7 +25,7 @@ func newHandler(store *Store) http.Handler {
 		data, _, ok := store.Get()
 		if !ok {
 			var err error
-			if data, err = store.Refresh(r.Context()); err != nil {
+			if data, err = store.Refresh(context.Background()); err != nil {
 				writeError(w, err)
 				return
 			}
@@ -32,7 +34,7 @@ func newHandler(store *Store) http.Handler {
 	})
 
 	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
-		data, err := store.Refresh(r.Context())
+		data, err := store.Refresh(context.Background())
 		if err != nil {
 			writeError(w, err)
 			return
@@ -78,7 +80,7 @@ func hostAllowed(hostport string) bool {
 	if err != nil {
 		host = hostport
 	}
-	switch host {
+	switch strings.ToLower(host) {
 	case "localhost", "127.0.0.1", "::1", "[::1]":
 		return true
 	}
