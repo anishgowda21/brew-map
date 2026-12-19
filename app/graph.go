@@ -12,6 +12,8 @@ import (
 	"time"
 )
 
+const cacheVersion = 1
+
 type Executable struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
@@ -34,6 +36,7 @@ type Node struct {
 }
 
 type Graph struct {
+	Version     int       `json:"version"`
 	GeneratedAt time.Time `json:"generated_at"`
 	Nodes       []Node    `json:"nodes"`
 }
@@ -187,7 +190,7 @@ func buildGraph(info Info, prefix string) Graph {
 	slices.SortFunc(out, func(a, b Node) int {
 		return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.Name, b.Name))
 	})
-	return Graph{GeneratedAt: time.Now().UTC(), Nodes: out}
+	return Graph{Version: cacheVersion, GeneratedAt: time.Now().UTC(), Nodes: out}
 }
 
 func formulaExecutables(prefix, name string) []Executable {
