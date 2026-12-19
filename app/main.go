@@ -1,7 +1,12 @@
 package main
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 func main() {
-	fmt.Println("Hello brew-map!!!")
+	args := [3]string{"info", "--json=v2", "--installed"}
+	data, _ := runBrew(context.TODO(), args[:])
+	fmt.Println(data)
 }
