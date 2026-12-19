@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --soft: #eef1f5;
+  --line: #cbd5e1;
+  --ink: #16202b;
+  --muted: #5b6b7c;
+  --formula: #0e7490;
+  --cask: #6d28d9;
+  --orphan: #dc2626;
+  --needs: #059669;
+  --needs-ink: #047857;
+  --needed: #d97706;
+  --needed-ink: #b45309;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d141c;
+  --surface: #141e29;
+  --soft: #1c2835;
+  --line: #2b3a49;
+  --ink: #e6edf3;
+  --muted: #97a6b6;
+  --formula: #2bb3d4;
+  --cask: #a78bfa;
+  --orphan: #f87171;
+  --needs: #34d399;
+  --needs-ink: #6ee7b7;
+  --needed: #fbbf24;
+  --needed-ink: #fcd34d;
+}
+
+@theme inline {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-formula: var(--formula);
+  --color-cask: var(--cask);
+  --color-orphan: var(--orphan);
+  --color-needs: var(--needs);
+  --color-needs-ink: var(--needs-ink);
+  --color-needed: var(--needed);
+  --color-needed-ink: var(--needed-ink);
+}
+
+@layer base {
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+  }
+}
