@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -62,31 +63,49 @@ type CaskDeps struct {
 	Cask    []string `json:"cask"`
 }
 
-func findBrew() (string, error) {
-	found, _ := exec.LookPath("brew")
-	if found != "" {
-		return found, nil
-	}
-
-	var candidates = [3]string{"/opt/homebrew/bin/brew", "/usr/local/bin/brew", "/home/linuxbrew/.linuxbrew/bin/brew"}
-
-	for _, candidate := range candidates {
-		info, _ := os.Stat(candidate)
-		if info.Mode().Perm()&0111 == 1 {
-			return candidate, nil
+func (c Cask) Commands() []string {
+	cmds := []string{}
+	for _, a := range c.Artifacts {
+		_, isBinary := a["binary"]
+		raw, hasTarget := a["target"]
+		if !isBinary || !hasTarget {
+			continue
+		}
+		var path string
+		if json.Unmarshal(raw, &path) == nil {
+			cmds = append(cmds, path)
 		}
 	}
-	return "", errors.New("could not find the `brew` executable on PATH.")
+	return cmds
+}
+
+func findBrew() (string, error) {
+	if p, err := exec.LookPath("brew"); err == nil {
+		return p, nil
+	}
+
+	candidates := []string{
+		"/opt/homebrew/bin/brew",
+		"/usr/local/bin/brew",
+		"/home/linuxbrew/.linuxbrew/bin/brew",
+	}
+	for _, c := range candidates {
+		info, err := os.Stat(c)
+		if err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+			return c, nil
+		}
+	}
+	return "", errors.New("could not find the brew executable on PATH or in the usual locations")
 }
 
 func runBrew(ctx context.Context, args []string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	brew, err := findBrew()
+	brewPath, err := findBrew()
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.CommandContext(ctx, brew, args...)
+	cmd := exec.CommandContext(ctx, brewPath, args...)
 	cmd.Env = append(
 		os.Environ(),
 		"HOMEBREW_NO_AUTO_UPDATE=1",
@@ -99,9 +118,9 @@ func runBrew(ctx context.Context, args []string) (string, error) {
 
 	if err := cmd.Run(); err != nil {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", fmt.Errorf("%s %s timed out", brew, strings.Join(args, " "))
+			return "", fmt.Errorf("%s %s timed out", brewPath, strings.Join(args, " "))
 		}
-		return "", fmt.Errorf("%s %s failed: %w: %s", brew,
+		return "", fmt.Errorf("%s %s failed: %w: %s", brewPath,
 			strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
 	return stdout.String(), nil

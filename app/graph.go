@@ -1,22 +1,215 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
 )
 
-func buildGraph(ctx context.Context) (Info, error) {
+type Executable struct {
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
 
-	args := [3]string{"info", "--json=v2", "--installed"}
-	data, err := runBrew(ctx, args[:])
+type Node struct {
+	ID          string       `json:"id"`
+	Name        string       `json:"name"`
+	Type        string       `json:"type"` // "formula" | "cask"
+	Kind        string       `json:"kind"` // "orphan" | "leaf" | "shared"
+	Tap         string       `json:"tap,omitzero"`
+	Desc        string       `json:"desc,omitzero"`
+	Homepage    string       `json:"homepage,omitzero"`
+	Version     string       `json:"version,omitzero"`
+	InstalledAt int64        `json:"installed_at,omitzero"`
+	OnRequest   bool         `json:"on_request"`
+	Needs       []string     `json:"needs"`
+	NeededBy    []string     `json:"needed_by"`
+	Executables []Executable `json:"executables"`
+}
+
+type Graph struct {
+	GeneratedAt time.Time `json:"generated_at"`
+	Nodes       []Node    `json:"nodes"`
+}
+
+type ref struct {
+	cask bool
+	name string
+}
+
+func activeKeg(f Formulae) *InstalledKeg {
+	for i := range f.Installed {
+		if f.Installed[i].Version == f.LinkedKeg {
+			return &f.Installed[i]
+		}
+	}
+	if n := len(f.Installed); n > 0 {
+		return &f.Installed[n-1]
+	}
+
+	return nil
+}
+
+func loadGraph(ctx context.Context) (Graph, error) {
+	prefixOut, err := runBrew(ctx, []string{"--prefix"})
 	if err != nil {
-		return Info{}, err
-	}
-	var info Info
-	if err := json.Unmarshal([]byte(data), &info); err != nil {
-		return Info{}, fmt.Errorf("parse brew output: %w", err)
+		return Graph{}, err
 	}
 
-	return info, nil
+	out, err := runBrew(ctx, []string{"info", "--json=v2", "--installed"})
+	if err != nil {
+		return Graph{}, err
+	}
+
+	var info Info
+	if err := json.Unmarshal([]byte(out), &info); err != nil {
+		return Graph{}, fmt.Errorf("parse brew output: %w", err)
+	}
+	return buildGraph(info, strings.TrimSpace(prefixOut)), nil
+
+}
+
+func buildGraph(info Info, prefix string) Graph {
+	nodes := make([]*Node, 0, len(info.Formulae)+len(info.Casks))
+	pending := map[string][]ref{}
+	formulaAlias := map[string]string{}
+	caskAlias := map[string]string{}
+	setDefault := func(m map[string]string, k, v string) {
+		if _, ok := m[k]; !ok && k != "" {
+			m[k] = v
+		}
+	}
+
+	for _, f := range info.Formulae {
+		id := f.FullName
+		if id == "" {
+			id = f.Name
+		}
+
+		n := &Node{
+			ID: id, Name: f.Name, Type: "formula",
+			Tap: f.Tap, Desc: f.Desc, Homepage: f.Homepage,
+			Executables: formulaExecutables(prefix, f.Name),
+		}
+
+		deps := []string{}
+		if k := activeKeg(f); k != nil {
+			n.Version = k.Version
+			n.InstalledAt = k.Time
+			n.OnRequest = k.InstalledOnRequest
+			if len(k.RuntimeDependencies) > 0 {
+				for _, d := range k.RuntimeDependencies {
+					deps = append(deps, d.FullName)
+				}
+			}
+		}
+
+		for _, d := range deps {
+			pending[id] = append(pending[id], ref{name: d})
+		}
+		nodes = append(nodes, n)
+		formulaAlias[id] = id
+		setDefault(formulaAlias, f.Name, id)
+		for _, a := range f.Aliases {
+			setDefault(formulaAlias, a, id)
+		}
+	}
+
+	for _, c := range info.Casks {
+		id := "cask:" + c.Token
+		n := &Node{
+			ID: id, Name: c.Token, Type: "cask",
+			Tap: c.Tap, Desc: c.Desc, Homepage: c.Homepage,
+			Version: c.Installed, InstalledAt: c.InstalledTime, OnRequest: true,
+		}
+
+		if n.Version == "" {
+			n.Version = c.Version
+		}
+
+		for _, p := range c.Commands() {
+			n.Executables = append(n.Executables, Executable{Name: filepath.Base(p), Path: p})
+		}
+		for _, d := range c.DependsOn.Formula {
+			pending[id] = append(pending[id], ref{name: d})
+		}
+		for _, d := range c.DependsOn.Cask {
+			pending[id] = append(pending[id], ref{cask: true, name: d})
+		}
+		nodes = append(nodes, n)
+		caskAlias[c.Token] = id
+		setDefault(caskAlias, c.FullToken, id)
+	}
+
+	byID := make(map[string]*Node, len(nodes))
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+
+	for _, n := range nodes {
+		seen := map[string]bool{}
+		for _, r := range pending[n.ID] {
+			m := formulaAlias
+			if r.cask {
+				m = caskAlias
+			}
+			t, ok := m[r.name]
+			if !ok || t == n.ID || seen[t] {
+				continue
+			}
+			seen[t] = true
+			n.Needs = append(n.Needs, t)
+			byID[t].NeededBy = append(byID[t].NeededBy, n.ID)
+		}
+	}
+
+	out := make([]Node, 0, len(nodes))
+	for _, n := range nodes {
+		slices.Sort(n.Needs)
+		slices.Sort(n.NeededBy)
+		switch {
+		case len(n.NeededBy) > 0:
+			n.Kind = "shared"
+		case n.Type == "formula" && !n.OnRequest:
+			n.Kind = "orphan"
+		default:
+			n.Kind = "leaf"
+		}
+		out = append(out, *n)
+	}
+
+	slices.SortFunc(out, func(a, b Node) int {
+		return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.Name, b.Name))
+	})
+	return Graph{GeneratedAt: time.Now().UTC(), Nodes: out}
+}
+
+func formulaExecutables(prefix, name string) []Executable {
+	var out []Executable
+	for _, sub := range []string{"bin", "sbin"} {
+		dir := filepath.Join(prefix, "opt", name, sub)
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+
+		for _, e := range entries {
+			p := filepath.Join(dir, e.Name())
+			st, err := os.Stat(p)
+			if err != nil || st.IsDir() || st.Mode()&0o111 == 0 {
+				continue
+			}
+
+			out = append(out, Executable{Name: e.Name(), Path: p})
+		}
+	}
+
+	slices.SortFunc(out, func(a, b Executable) int { return cmp.Compare(a.Name, b.Name) })
+	return out
 }

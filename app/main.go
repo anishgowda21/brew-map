@@ -7,6 +7,6 @@ import (
 
 func main() {
 	ctx := context.TODO()
-	data, _ := buildGraph(ctx)
+	data, _ := loadGraph(ctx)
 	fmt.Println(data)
 }
