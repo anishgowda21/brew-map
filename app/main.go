@@ -6,7 +6,7 @@ import (
 )
 
 func main() {
-	args := [3]string{"info", "--json=v2", "--installed"}
-	data, _ := runBrew(context.TODO(), args[:])
+	ctx := context.TODO()
+	data, _ := buildGraph(ctx)
 	fmt.Println(data)
 }

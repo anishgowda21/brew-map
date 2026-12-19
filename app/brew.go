@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"os"
@@ -10,6 +11,56 @@ import (
 	"strings"
 	"time"
 )
+
+type Info struct {
+	Formulae []Formulae `json:"formulae"`
+	Casks    []Cask     `json:"casks"`
+}
+
+type Formulae struct {
+	Name         string         `json:"name"`
+	FullName     string         `json:"full_name"`
+	Tap          string         `json:"tap"`
+	Aliases      []string       `json:"aliases"`
+	Desc         string         `json:"desc"`
+	Homepage     string         `json:"homepage"`
+	Dependencies []string       `json:"dependencies"`
+	LinkedKeg    string         `json:"linked_keg"`
+	Installed    []InstalledKeg `json:"installed"`
+}
+
+type InstalledKeg struct {
+	Version               string       `json:"version"`
+	Time                  int64        `json:"time"`
+	InstalledOnRequest    bool         `json:"installed_on_request"`
+	InstalledAsDependency bool         `json:"installed_as_dependency"`
+	RuntimeDependencies   []RuntimeDep `json:"runtime_dependencies"`
+}
+
+type RuntimeDep struct {
+	FullName         string `json:"full_name"`
+	Version          string `json:"version"`
+	DeclaredDirectly bool   `json:"declared_directly"`
+}
+
+type Cask struct {
+	Token         string                      `json:"token"`
+	FullToken     string                      `json:"full_token"`
+	Tap           string                      `json:"tap"`
+	Name          []string                    `json:"name"`
+	Desc          string                      `json:"desc"`
+	Homepage      string                      `json:"homepage"`
+	Version       string                      `json:"version"`
+	Installed     string                      `json:"installed"`
+	InstalledTime int64                       `json:"installed_time"`
+	DependsOn     CaskDeps                    `json:"depends_on"`
+	Artifacts     []map[string]jsontext.Value `json:"artifacts"`
+}
+
+type CaskDeps struct {
+	Formula []string `json:"formula"`
+	Cask    []string `json:"cask"`
+}
 
 func findBrew() (string, error) {
 	found, _ := exec.LookPath("brew")
