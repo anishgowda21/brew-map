@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const cacheVersion = 1
+const cacheVersion = 2
 
 type Executable struct {
 	Name string `json:"name"`
@@ -30,6 +30,7 @@ type Node struct {
 	Version     string       `json:"version,omitzero"`
 	InstalledAt int64        `json:"installed_at,omitzero"`
 	OnRequest   bool         `json:"on_request"`
+	Removable   bool         `json:"removable"`
 	Needs       []string     `json:"needs"`
 	NeededBy    []string     `json:"needed_by"`
 	Executables []Executable `json:"executables"`
@@ -113,6 +114,10 @@ func buildGraph(info Info, prefix string) Graph {
 			}
 		}
 
+		if len(deps) == 0 {
+			deps = f.Dependencies
+		}
+
 		for _, d := range deps {
 			pending[id] = append(pending[id], ref{name: d})
 		}
@@ -172,6 +177,8 @@ func buildGraph(info Info, prefix string) Graph {
 		}
 	}
 
+	markRemovable(nodes, byID)
+
 	out := make([]Node, 0, len(nodes))
 	for _, n := range nodes {
 		slices.Sort(n.Needs)
@@ -215,4 +222,29 @@ func formulaExecutables(prefix, name string) []Executable {
 
 	slices.SortFunc(out, func(a, b Executable) int { return cmp.Compare(a.Name, b.Name) })
 	return out
+}
+
+func markRemovable(nodes []*Node, byID map[string]*Node) {
+	visited := map[string]bool{}
+	var stack []string
+
+	for _, n := range nodes {
+		if n.Type == "cask" || n.OnRequest {
+			stack = append(stack, n.ID)
+		}
+	}
+
+	for len(stack) > 0 {
+		id := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if visited[id] {
+			continue
+		}
+		visited[id] = true
+		stack = append(stack, byID[id].Needs...)
+	}
+
+	for _, n := range nodes {
+		n.Removable = n.Type == "formula" && !visited[n.ID]
+	}
 }
