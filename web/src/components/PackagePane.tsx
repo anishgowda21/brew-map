@@ -4,7 +4,7 @@ import { plural } from "../lib/format";
 import { filterPackages } from "../search";
 import { useGraphStore } from "../store/graph";
 import { uiActions, useUiStore } from "../store/ui";
-import { PkgShape } from "./PkgShape";
+import PackageDetail from "./PackageDetail";
 
 export default function PackagePane({ id }: { id: string }) {
   const navigate = useNavigate();
@@ -18,27 +18,7 @@ export default function PackagePane({ id }: { id: string }) {
     if (first) navigate(pkgPath(first.id));
   }
 
-  if (pkg) {
-    return (
-      <section
-        aria-label="Selected package"
-        className="min-w-0 flex-1 overflow-auto p-6 text-sm"
-      >
-        <h2 className="flex items-center gap-3 font-mono text-lg font-semibold">
-          <PkgShape pkg={pkg} size="md" />
-          {pkg.name}
-        </h2>
-        <p className="mt-2 text-muted">
-          Needs {pkg.needs.length}, needed by {pkg.needed_by.length},{" "}
-          {plural(pkg.executables.length, "command")}.
-          {pkg.removable && " Removable."}
-        </p>
-        <p className="mt-4 text-muted">
-          The full detail view arrives in step 5.
-        </p>
-      </section>
-    );
-  }
+  if (pkg) return <PackageDetail pkg={pkg} />;
 
   return (
     <section

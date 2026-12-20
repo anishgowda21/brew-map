@@ -8,9 +8,9 @@ export const App = createHashRouter([
   {
     path: "/",
     element: <AppShell />,
+    errorElement: <RouteError />,
     children: [
       {
-  
         errorElement: <RouteError />,
         children: [
           { index: true, element: <Navigate to="/packages" replace /> },

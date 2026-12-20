@@ -13,3 +13,10 @@ export function ago(iso: string, now = Date.now()): string {
   if (h < 48) return `${plural(h, "hour")} ago`;
   return `${plural(Math.round(h / 24), "day")} ago`;
 }
+
+export const installedOn = (sec?: number) =>
+  sec
+    ? new Date(sec * 1000).toLocaleDateString(undefined, {
+        dateStyle: "medium",
+      })
+    : "";

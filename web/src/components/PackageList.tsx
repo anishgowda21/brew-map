@@ -72,7 +72,10 @@ const Row = memo(function Row({
   return (
     <li>
       <Link
-        to={pkgPath(pkg.id)}
+        to={pkgPath(
+          pkg.id,
+          match?.via === "command" ? "commands" : undefined,
+        )}
         data-id={pkg.id}
         aria-current={selected ? "page" : undefined}
         className={`flex items-center gap-3 border-l-4 px-4 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${
@@ -216,7 +219,14 @@ export default function PackageList({ selectedId }: { selectedId: string }) {
       e.preventDefault();
       rows()[0]?.focus();
     } else if (e.key === "Enter" && items[0]) {
-      navigate(pkgPath(items[0].id));
+      navigate(
+        pkgPath(
+          items[0].id,
+          matches.get(items[0].id)?.via === "command"
+            ? "commands"
+            : undefined,
+        ),
+      );
     }
   }
 

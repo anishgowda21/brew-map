@@ -1,2 +1,2 @@
-export const pkgPath = (id: string) =>
-  `/packages/${id.split("/").map(encodeURIComponent).join("/")}`;
+export const pkgPath = (id: string, tab?: "commands") =>
+  `/packages/${id.split("/").map(encodeURIComponent).join("/")}${tab ? `?tab=${tab}` : ""}`;
