@@ -42,7 +42,7 @@ type InstalledKeg struct {
 type RuntimeDep struct {
 	FullName         string `json:"full_name"`
 	Version          string `json:"version"`
-	DeclaredDirectly bool   `json:"declared_directly"`
+	DeclaredDirectly *bool  `json:"declared_directly"`
 }
 
 type Cask struct {

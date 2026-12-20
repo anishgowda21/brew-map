@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const cacheVersion = 3
+const cacheVersion = 4
 
 // CaskBinary is one command a cask links into the prefix.
 
@@ -48,6 +48,30 @@ type Graph struct {
 type ref struct {
 	cask bool
 	name string
+}
+
+// directDeps returns the names to draw as edges. Homebrew's runtime_dependencies
+// is the whole closure; declared_directly marks what the package itself asks for.
+// If any entry has no flag (an old receipt), keep every entry rather than
+// silently dropping edges, since dropped edges make live packages look removable
+
+func directDeps(rds []RuntimeDep) []string {
+	var all, direct []string
+	flagged := true
+
+	for _, d := range rds {
+		all = append(all, d.FullName)
+		if d.DeclaredDirectly == nil {
+			flagged = false
+		} else if *d.DeclaredDirectly {
+			direct = append(direct, d.FullName)
+		}
+	}
+
+	if !flagged {
+		return all
+	}
+	return direct
 }
 
 func activeKeg(f Formulae) *InstalledKeg {
@@ -111,9 +135,7 @@ func buildGraph(info Info, prefix string) Graph {
 			n.InstalledAt = k.Time
 			n.OnRequest = k.InstalledOnRequest
 			if len(k.RuntimeDependencies) > 0 {
-				for _, d := range k.RuntimeDependencies {
-					deps = append(deps, d.FullName)
-				}
+				deps = directDeps(k.RuntimeDependencies)
 			}
 		}
 

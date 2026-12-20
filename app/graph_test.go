@@ -4,6 +4,7 @@ import (
 	"encoding/json/jsontext"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -201,5 +202,37 @@ func TestCaskSource(t *testing.T) {
 		if got != c.want {
 			t.Errorf("caskSource(%q) = %q, want %q", c.source, got, c.want)
 		}
+	}
+}
+
+func TestDirectDependencies(t *testing.T) {
+	yes, no := true, false
+
+	// m declares a directly; b is only inherited through a.
+	m := formula("m", true, "a", "b")
+	m.Installed[0].RuntimeDependencies[0].DeclaredDirectly = &yes
+	m.Installed[0].RuntimeDependencies[1].DeclaredDirectly = &no
+	a := formula("a", false, "b")
+	a.Installed[0].RuntimeDependencies[0].DeclaredDirectly = &yes
+	b := formula("b", false)
+
+	// o has an old receipt with no flags, so every entry must be kept.
+	o := formula("o", true, "p", "q")
+	p, q := formula("p", false), formula("q", false)
+
+	g := buildGraph(Info{Formulae: []Formulae{m, a, b, o, p, q}}, t.TempDir())
+	nodes := map[string]Node{}
+	for _, n := range g.Nodes {
+		nodes[n.ID] = n
+	}
+
+	if got := nodes["m"].Needs; !slices.Equal(got, []string{"a"}) {
+		t.Errorf("m.Needs = %v, want [a]", got)
+	}
+	if got := nodes["o"].Needs; !slices.Equal(got, []string{"p", "q"}) {
+		t.Errorf("o.Needs = %v, want [p q]", got)
+	}
+	if nodes["b"].Removable {
+		t.Error("b must stay reachable through a")
 	}
 }
