@@ -11,7 +11,11 @@ export function ago(iso: string, now = Date.now()): string {
   if (m < 60) return `${plural(m, "minute")} ago`;
   const h = Math.round(m / 60);
   if (h < 48) return `${plural(h, "hour")} ago`;
-  return `${plural(Math.round(h / 24), "day")} ago`;
+  const d = Math.round(h / 24);
+  if (d < 60) return `${plural(d, "day")} ago`;
+  const mo = Math.round(d / 30.44);
+  if (mo < 24) return `${plural(mo, "month")} ago`;
+  return `${plural(Math.round(d / 365.25), "year")} ago`;
 }
 
 export const installedOn = (sec?: number) =>

@@ -1,7 +1,8 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { installedOn } from "../lib/format";
+import { cleanupPath } from "../lib/routes";
 import { describeStatus } from "../status";
 import { useGraphStore } from "../store/graph";
 import { useViewStore, viewActions } from "../store/view";
@@ -169,6 +170,12 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
             {status.because && <p className="mt-1 font-mono text-xs">{status.because.join(", ")}</p>}
             <p className="mt-1 text-xs text-muted">{reason}</p>
           </div>
+          <Link
+            to={cleanupPath(pkg.id)}
+            className="inline-block font-medium text-formula underline underline-offset-2"
+          >
+            What would happen if I remove this?
+          </Link>
           {pkg.removable && (
             <div className="rounded-md bg-soft p-3">
               <p className="text-xs text-muted">To preview what Homebrew itself would remove, run:</p>
