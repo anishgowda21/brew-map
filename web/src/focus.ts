@@ -2,7 +2,6 @@ import dagre from "@dagrejs/dagre";
 import { reach, type PkgMap } from "./analysis";
 import type { Pkg } from "./types";
 
-// Keep in sync with the w-[190px] h-[30px] classes in DependencyGraph.tsx.
 export const NODE_W = 190;
 export const NODE_H = 30;
 

@@ -16,6 +16,11 @@ const TONE = {
   leaf: "border-line",
   shared: "border-formula",
 } as const;
+const BADGE = {
+  removable: "border-orphan text-orphan",
+  shared: "border-formula text-formula",
+  leaf: "border-line text-muted",
+} as const;
 
 function TabButton({
   active,
@@ -119,56 +124,66 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
       aria-label="Selected package"
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <div className="shrink-0 border-b border-line bg-surface px-6 py-4">
-        <h2 className="flex items-center gap-3 break-all font-mono text-lg font-semibold">
-          <PkgShape pkg={pkg} size="md" />
-          <span>{pkg.name}</span>
-        </h2>
-        <p className="mt-1 text-sm text-muted">
-          {meta}
-          {homepage && (
-            <a
-              href={homepage}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-3 font-medium text-formula underline underline-offset-2"
-            >
-              Homepage
-            </a>
-          )}
-        </p>
-        {pkg.desc && <p className="mt-2 text-sm">{pkg.desc}</p>}
-
-        <div
-          className={`mt-3 border-l-4 bg-soft px-3 py-2 text-sm ${TONE[status.tone]}`}
-        >
-          <p>{status.text}</p>
-          {status.because && (
-            <p className="mt-1 font-mono text-xs">
-              {status.because.join(", ")}
-            </p>
-          )}
-          <p className="mt-1 text-xs text-muted">{reason}</p>
-        </div>
-
-        {pkg.removable && (
-          <div className="mt-3 rounded-md bg-soft p-3">
-            <p className="text-xs text-muted">
-              To preview what Homebrew itself would remove, run:
-            </p>
-            <div className="mt-1.5 flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate font-mono text-xs">
-                brew autoremove --dry-run
-              </code>
-              <CopyButton text="brew autoremove --dry-run" />
-            </div>
+      <details className="group shrink-0 border-b border-line bg-surface">
+        <summary className="cursor-pointer list-none px-4 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink [&::-webkit-details-marker]:hidden">
+          <div className="flex items-center gap-3">
+            <PkgShape pkg={pkg} size="md" />
+            <h2 title={pkg.name} className="min-w-0 truncate font-mono text-base font-semibold">
+              {pkg.name}
+            </h2>
+            {pkg.version && <span className="shrink-0 text-xs text-muted">{pkg.version}</span>}
+            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${BADGE[status.tone]}`}>
+              {status.tone === "removable"
+                ? "Removable"
+                : status.tone === "shared"
+                  ? `Needed by ${pkg.needed_by.length}`
+                  : "Leaf"}
+            </span>
+            <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted">
+              Details
+              <span aria-hidden className="transition-transform group-open:rotate-180">
+                ▾
+              </span>
+            </span>
           </div>
-        )}
-      </div>
+          {pkg.desc && <p className="mt-0.5 truncate pl-6 text-xs text-muted">{pkg.desc}</p>}
+        </summary>
+
+        <div className="space-y-3 px-4 pb-3 text-sm">
+          <p className="text-muted">
+            {meta}
+            {homepage && (
+              <a
+                href={homepage}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-3 font-medium text-formula underline underline-offset-2"
+              >
+                Homepage
+              </a>
+            )}
+          </p>
+          {pkg.desc && <p>{pkg.desc}</p>}
+          <div className={`border-l-4 bg-soft px-3 py-2 ${TONE[status.tone]}`}>
+            <p>{status.text}</p>
+            {status.because && <p className="mt-1 font-mono text-xs">{status.because.join(", ")}</p>}
+            <p className="mt-1 text-xs text-muted">{reason}</p>
+          </div>
+          {pkg.removable && (
+            <div className="rounded-md bg-soft p-3">
+              <p className="text-xs text-muted">To preview what Homebrew itself would remove, run:</p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate font-mono text-xs">brew autoremove --dry-run</code>
+                <CopyButton text="brew autoremove --dry-run" />
+              </div>
+            </div>
+          )}
+        </div>
+      </details>
 
       <div
         role="tablist"
-        className="flex shrink-0 flex-wrap items-end gap-x-6 border-b border-line bg-surface px-6"
+        className="flex shrink-0 flex-wrap items-end gap-x-6 border-b border-line bg-surface px-4"
       >
         <TabButton active={tab === "deps"} onClick={() => setTab("deps")}>
           Dependencies
@@ -188,7 +203,7 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
       {tab === "deps" && helpOpen && (
         <div
           id="chain-help"
-          className="shrink-0 border-b border-line bg-surface px-6 pb-3 pt-3 text-sm text-muted"
+          className="shrink-0 border-b border-line bg-surface px-4 pb-3 pt-3 text-sm text-muted"
         >
           <p>
             <span className="font-medium text-ink">Direct links</span> shows

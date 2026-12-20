@@ -12,7 +12,7 @@ import {
   type NodeProps,
   type NodeTypes,
 } from "@xyflow/react";
-import { focusSubgraph, positions } from "../focus";
+import { NODE_H, NODE_W, focusSubgraph, positions } from "../focus";
 import { pkgPath } from "../lib/routes";
 import { useGraphStore } from "../store/graph";
 import { useThemeStore } from "../store/theme";
@@ -25,9 +25,9 @@ type PkgNode = Node<{ pkg: Pkg; focus: boolean }, "pkg">;
 const cssVar = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-// w-[190px] h-[30px] must match NODE_W / NODE_H in focus.ts.
+const SIZE = { width: NODE_W, height: NODE_H };
 const PILL =
-  "flex h-[30px] w-[190px] items-center gap-2 rounded-md border px-2.5 font-mono text-xs";
+  "flex items-center gap-2 rounded-md border px-2.5 font-mono text-xs";
 const HANDLE = "pointer-events-none! opacity-0!";
 
 function PkgNodeView({ data }: NodeProps<PkgNode>) {
@@ -42,6 +42,7 @@ function PkgNodeView({ data }: NodeProps<PkgNode>) {
       />
       {focus ? (
         <div
+          style={SIZE}
           className={`${PILL} border-ink bg-ink font-semibold text-bg`}
           title={pkg.name}
         >
@@ -52,6 +53,7 @@ function PkgNodeView({ data }: NodeProps<PkgNode>) {
         <Link
           to={pkgPath(pkg.id)}
           title={pkg.desc ? `${pkg.name}\n${pkg.desc}` : pkg.name}
+          style={SIZE}
           className={`pointer-events-auto cursor-pointer ${PILL} bg-surface text-ink hover:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
             pkg.removable ? "border-2 border-orphan" : "border-line"
           }`}

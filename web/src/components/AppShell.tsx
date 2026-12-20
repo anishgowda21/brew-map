@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from "react-router";
 import { useNow } from "../hooks/useNow";
-import { ago, hoursSince, plural } from "../lib/format";
+import { ago, hoursSince } from "../lib/format";
 import { useGraphStore } from "../store/graph";
 import { useThemeStore } from "../store/theme";
 
@@ -16,7 +16,7 @@ function Updated() {
   const stale = hoursSince(at, now) > STALE_HOURS;
   return (
     <span
-      className={`text-xs ${stale ? "font-medium text-needed-ink" : "text-muted"}`}
+      className={`text-xs max-md:hidden ${stale ? "font-medium text-needed-ink" : "text-muted"}`}
       title={
         stale
           ? "Installs and removals since then won't show. Press Refresh to read Homebrew again."
@@ -25,6 +25,34 @@ function Updated() {
     >
       Updated {ago(at, now)}
     </span>
+  );
+}
+
+const iconBtn =
+  "flex size-8 items-center justify-center rounded-md border border-line hover:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink";
+
+function ThemeIcon({ dark }: { dark: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {dark ? (
+        <>
+          <circle cx="12" cy="12" r="5" />
+          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+        </>
+      ) : (
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+      )}
+    </svg>
   );
 }
 
@@ -37,13 +65,13 @@ function Tabs() {
     { to: "/insights", label: "Insights", badge: 0 },
   ];
   return (
-    <nav aria-label="Sections" className="flex gap-5">
+    <nav aria-label="Sections" className="flex gap-5 self-stretch">
       {tabs.map((t) => (
         <NavLink
           key={t.to}
           to={t.to}
           className={({ isActive }) =>
-            `-mb-px flex items-center gap-1.5 border-b-2 pb-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+            `-mb-px flex items-center gap-1.5 border-b-2 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
               isActive
                 ? "border-ink text-ink"
                 : "border-transparent text-muted hover:text-ink"
@@ -82,7 +110,6 @@ export default function AppShell() {
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggle);
   const graph = useGraphStore((s) => s.graph);
-  const counts = useGraphStore((s) => s.counts);
   const error = useGraphStore((s) => s.error);
   const refreshing = useGraphStore((s) => s.refreshing);
   const refresh = useGraphStore((s) => s.refresh);
@@ -90,32 +117,20 @@ export default function AppShell() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex shrink-0 flex-wrap items-end gap-x-6 gap-y-2 border-b border-line bg-surface px-5 pt-3">
-        <div className="flex items-baseline gap-4 pb-2">
-          <h1 className="text-lg font-semibold tracking-tight">
-            Brew dependency map
-          </h1>
-          {graph && (
-            <p className="text-sm text-muted">
-              {plural(counts.formulae, "formula", "formulae")} and{" "}
-              {plural(counts.casks, "cask")}
-            </p>
-          )}
-        </div>
-
+      <header className="flex h-11 shrink-0 items-center gap-5 border-b border-line bg-surface px-4">
+        <h1 className="shrink-0 text-base font-semibold tracking-tight">Brew dependency map</h1>
         <Tabs />
-
-        <div className="ml-auto flex items-center gap-3 pb-2">
+        <div className="ml-auto flex items-center gap-2">
           <Updated />
           <button
-            className={btn}
-            aria-pressed={theme === "dark"}
+            className={iconBtn}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             onClick={toggleTheme}
           >
-            {theme === "dark" ? "Light mode" : "Dark mode"}
+            <ThemeIcon dark={theme === "dark"} />
           </button>
           <button
-            className="rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:opacity-50"
+            className="rounded-md bg-ink px-3 py-1 text-sm font-medium text-bg focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 disabled:opacity-50"
             disabled={refreshing}
             onClick={refresh}
           >

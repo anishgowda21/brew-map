@@ -15,6 +15,7 @@ import {
 } from "../search";
 import { useGraphStore } from "../store/graph";
 import { uiActions, useUiStore } from "../store/ui";
+import { useViewStore, viewActions } from "../store/view";
 import type { Pkg } from "../types";
 import { ChipGroup, type ChipOption } from "./ChipGroup";
 import { PkgShape } from "./PkgShape";
@@ -134,6 +135,7 @@ function SortButton({
 export default function PackageList({ selectedId }: { selectedId: string }) {
   const navigate = useNavigate();
   const nodes = useGraphStore((s) => s.graph?.nodes);
+  const listOpen = useViewStore((s) => s.listOpen);
   const filters = useUiStore(
     useShallow(
       (s): Filters => ({
@@ -193,19 +195,26 @@ export default function PackageList({ selectedId }: { selectedId: string }) {
       ?.scrollIntoView({ block: "nearest" });
   }, [selectedId]);
 
-  // "/" jumps to search, like GitHub.
+  // "/" jumps to search, "[" hides or shows the list.
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (
         (e.target as HTMLElement).matches(
           "input, textarea, select, [contenteditable]",
         )
       )
         return;
-      e.preventDefault();
-      searchRef.current?.focus();
-      searchRef.current?.select();
+      if (e.key === "[") {
+        viewActions.toggleList();
+      } else if (e.key === "/") {
+        e.preventDefault();
+        viewActions.setList(true);
+        requestAnimationFrame(() => {
+          searchRef.current?.focus();
+          searchRef.current?.select();
+        });
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -251,28 +260,56 @@ export default function PackageList({ selectedId }: { selectedId: string }) {
     else if (selectedId) navigate("/packages");
   }
 
+  if (!listOpen) {
+    return (
+      <aside className="shrink-0 border-b border-line bg-surface max-lg:h-9 lg:w-9 lg:border-b-0 lg:border-r">
+        <button
+          type="button"
+          aria-label="Show package list"
+          aria-expanded={false}
+          title="Show list ([)"
+          onClick={viewActions.toggleList}
+          className="flex size-9 items-center justify-center text-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        >
+          »
+        </button>
+      </aside>
+    );
+  }
+
   return (
     <section
       aria-label="Package list"
       onKeyDown={onPaneKeyDown}
-      className="flex min-h-0 flex-col border-b border-line bg-surface max-lg:h-80 lg:w-[26rem] lg:shrink-0 lg:border-b-0 lg:border-r"
+      className="flex min-h-0 flex-col border-b border-line bg-surface max-lg:h-80 lg:w-[22rem] lg:shrink-0 lg:border-b-0 lg:border-r"
     >
       <div className="space-y-3 border-b border-line p-4">
-        <label htmlFor="pkg-search" className="sr-only">
-          Search packages
-        </label>
-        <input
-          ref={searchRef}
-          id="pkg-search"
-          type="search"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Search names, commands, descriptions (/)"
-          value={filters.query}
-          onChange={(e) => uiActions.setQuery(e.target.value)}
-          onKeyDown={onSearchKeyDown}
-          className="w-full rounded-md border border-line bg-bg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-        />
+        <div className="flex items-center gap-2">
+          <label htmlFor="pkg-search" className="sr-only">
+            Search packages
+          </label>
+          <input
+            ref={searchRef}
+            id="pkg-search"
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Search names, commands (/)"
+            value={filters.query}
+            onChange={(e) => uiActions.setQuery(e.target.value)}
+            onKeyDown={onSearchKeyDown}
+            className="min-w-0 flex-1 rounded-md border border-line bg-bg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          />
+          <button
+            type="button"
+            aria-label="Hide package list"
+            title="Hide list ([)"
+            onClick={viewActions.toggleList}
+            className="flex size-9 shrink-0 items-center justify-center rounded-md border border-line text-muted hover:border-ink hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          >
+            «
+          </button>
+        </div>
         <ChipGroup
           label="Status"
           value={filters.status}

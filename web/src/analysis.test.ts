@@ -1,27 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { reach, removableIds, removalImpact } from "./analysis";
-import type { Pkg } from "./types";
-
-const pkg = (id: string, over: Partial<Pkg> = {}): Pkg => ({
-  id,
-  name: id,
-  type: "formula",
-  kind: "leaf",
-  on_request: false,
-  removable: false,
-  needs: [],
-  needed_by: [],
-  executables: [],
-  ...over,
-});
-
-/** Builds the lookup and fills in `needed_by` from `needs`. */
-function build(...pkgs: Pkg[]) {
-  const byId = new Map(pkgs.map((p) => [p.id, p]));
-  for (const p of pkgs)
-    for (const t of p.needs) byId.get(t)!.needed_by.push(p.id);
-  return byId;
-}
+import { reach, removalImpact } from "./analysis";
+import { build, pkg } from "./testing";
 
 const obj = (m: Map<string, number>) => Object.fromEntries(m);
 
@@ -48,28 +27,6 @@ describe("reach", () => {
   });
 });
 
-describe("removableIds", () => {
-  test("dependency cycle nobody reaches is removable", () => {
-    const g = build(
-      pkg("app", { on_request: true, needs: ["lib"] }),
-      pkg("lib"),
-      pkg("g", { needs: ["h"] }),
-      pkg("h", { needs: ["g"] }),
-    );
-    expect([...removableIds(g)].sort()).toEqual(["g", "h"]);
-  });
-
-  test("a chain only a removable package needs is removable too", () => {
-    const g = build(pkg("e", { needs: ["f"] }), pkg("f"));
-    expect([...removableIds(g)].sort()).toEqual(["e", "f"]);
-  });
-
-  test("casks are roots", () => {
-    const g = build(pkg("cask:app", { type: "cask", needs: ["x"] }), pkg("x"));
-    expect(removableIds(g).size).toBe(0);
-  });
-});
-
 describe("removalImpact", () => {
   const g = build(
     pkg("app", { on_request: true, needs: ["lib1", "lib2"] }),
@@ -77,7 +34,7 @@ describe("removalImpact", () => {
     pkg("lib1", { needs: ["shared"] }),
     pkg("lib2", { needs: ["shared"] }),
     pkg("shared"),
-    pkg("old"), // already removable
+    pkg("old", { removable: true }),
   );
 
   test("lists dependents that break and what would be freed", () => {
@@ -96,5 +53,17 @@ describe("removalImpact", () => {
 
   test("does not report what was already removable", () => {
     expect(removalImpact(g, "lib1").freed).not.toContain("old");
+  });
+
+  test("frees a dependency cycle that only the removed package kept alive", () => {
+    const g = build(
+      pkg("app", { on_request: true, needs: ["a"] }),
+      pkg("a", { needs: ["b"] }),
+      pkg("b", { needs: ["a"] }),
+    );
+    expect(removalImpact(g, "app")).toEqual({
+      breaks: [],
+      freed: ["a", "b"],
+    });
   });
 });

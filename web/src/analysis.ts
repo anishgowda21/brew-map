@@ -29,7 +29,7 @@ export function reach(
   return dist;
 }
 
-/** Packages some root still needs. Anything in `skip` is treated as uninstalled. */
+/** Used only for what-if removals. The live flag is the server's p.removable. */
 function reachableFromRoots(
   byId: PkgMap,
   skip: ReadonlySet<string> = new Set(),
@@ -53,12 +53,6 @@ function reachableFromRoots(
   return seen;
 }
 
-/** What `brew autoremove` would take. Mirrors the server's `removable` flag. */
-export function removableIds(byId: PkgMap): Set<string> {
-  const keep = reachableFromRoots(byId);
-  return new Set([...byId.keys()].filter((id) => !keep.has(id)));
-}
-
 export interface RemovalImpact {
   /** Packages that depend (directly or not) on the one you remove, so they'd break. */
   breaks: string[];
@@ -70,9 +64,12 @@ export function removalImpact(byId: PkgMap, id: string): RemovalImpact {
   const breaks = [...reach(byId, id, "needed_by").keys()];
   const gone = new Set([id, ...breaks]);
   const stillNeeded = reachableFromRoots(byId, gone);
-  const alreadyRemovable = removableIds(byId);
-  const freed = [...byId.keys()].filter(
-    (p) => !gone.has(p) && !stillNeeded.has(p) && !alreadyRemovable.has(p),
-  );
+  // `removable` comes from the server, so that rule lives in one place (Go's markRemovable).
+  const freed = [...byId.values()]
+    .filter(
+      (p) =>
+        !gone.has(p.id) && !stillNeeded.has(p.id) && !p.removable,
+    )
+    .map((p) => p.id);
   return { breaks: breaks.sort(), freed: freed.sort() };
 }
