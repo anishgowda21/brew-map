@@ -2,9 +2,16 @@ import { create } from "zustand";
 import { fetchGraph, refreshGraph } from "../api";
 import type { Graph, Pkg } from "../types";
 
+interface Counts {
+  formulae: number;
+  casks: number;
+  removable: number;
+}
+
 interface GraphState {
   graph: Graph | null;
   byId: Map<string, Pkg>;
+  counts: Counts;
   status: "idle" | "loading" | "ready" | "error";
   refreshing: boolean;
   error: string;
@@ -14,14 +21,24 @@ interface GraphState {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-const derive = (graph: Graph) => ({
-  graph,
-  byId: new Map(graph.nodes.map((n) => [n.id, n] as const)),
-});
+const derive = (graph: Graph) => {
+  let formulae = 0;
+  let removable = 0;
+  for (const n of graph.nodes) {
+    if (n.type === "formula") formulae++;
+    if (n.removable) removable++;
+  }
+  return {
+    graph,
+    byId: new Map(graph.nodes.map((n) => [n.id, n] as const)),
+    counts: { formulae, casks: graph.nodes.length - formulae, removable },
+  };
+};
 
 export const useGraphStore = create<GraphState>()((set, get) => ({
   graph: null,
   byId: new Map(),
+  counts: { formulae: 0, casks: 0, removable: 0 },
   status: "idle",
   refreshing: false,
   error: "",
