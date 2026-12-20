@@ -3,8 +3,7 @@ import { NavLink, Outlet } from "react-router";
 const ITEMS = [
   { to: "overview", label: "Overview" },
   { to: "footprints", label: "Biggest footprints" },
-  { to: "hubs", label: "Most depended on" },
-  { to: "tree", label: "Dependency tree" },
+  { to: "hubs", label: "Rankings" },
 ];
 
 export default function InsightsLayout() {

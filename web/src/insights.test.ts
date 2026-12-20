@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { footprints, hubs, summarize } from "./insights";
+import { demanding, footprints, hubs, summarize } from "./insights";
 import { build, pkg, exe } from "./testing";
 
 describe("summarize", () => {
@@ -58,5 +58,24 @@ describe("hubs", () => {
       pkg("z"),
     );
     expect(hubs([...g.values()]).map((p) => p.id)).toEqual(["z", "y"]);
+  });
+});
+
+describe("demanding", () => {
+  test("needs the most others first, ties by name, skipping packages with no dependencies", () => {
+    const g = build(
+      pkg("big", { needs: ["x", "y", "z"] }),
+      pkg("mid", { needs: ["x", "y"] }),
+      pkg("also-mid", { needs: ["x", "y"] }),
+      pkg("x"),
+      pkg("y"),
+      pkg("z"),
+    );
+    expect(demanding([...g.values()]).map((p) => p.id)).toEqual([
+      "big",
+      "also-mid",
+      "mid",
+    ]);
+    expect(demanding([...g.values()], 1)).toHaveLength(1);
   });
 });

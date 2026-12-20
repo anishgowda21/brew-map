@@ -75,3 +75,15 @@ export function hubs(nodes: readonly Pkg[], limit = 10): Pkg[] {
     )
     .slice(0, limit);
 }
+
+/** The packages that need the most others. */
+export function demanding(nodes: readonly Pkg[], limit = 10): Pkg[] {
+  return nodes
+    .filter((p) => p.needs.length > 0)
+    .sort(
+      (a, b) =>
+        b.needs.length - a.needs.length ||
+        a.name.localeCompare(b.name),
+    )
+    .slice(0, limit);
+}

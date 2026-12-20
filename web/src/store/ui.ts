@@ -34,7 +34,7 @@ export const uiActions = {
     set({ query: "", status: "all", type: "all", provides: "all" }),
 
   /** Jump-start shortcuts from the empty detail pane. */
-  quick: (kind: "removable" | "most-needed") =>
+  quick: (kind: "removable" | "most-needed" | "most-demanding") =>
     set({
       query: "",
       type: "all",
@@ -43,6 +43,9 @@ export const uiActions = {
       sort:
         kind === "removable"
           ? { key: "name", dir: 1 }
-          : { key: "needed_by", dir: -1 },
+          : {
+              key: kind === "most-needed" ? "needed_by" : "needs",
+              dir: -1,
+            },
     }),
 };

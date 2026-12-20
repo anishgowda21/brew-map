@@ -5,7 +5,6 @@ import InsightsLayout from "./components/InsightsLayout";
 import OverviewPane from "./components/OverviewPane";
 import FootprintPane from "./components/FootprintPane";
 import HubsPane from "./components/HubsPane";
-import TreePane from "./components/TreePane";
 import CommandsPage from "./pages/Commands";
 import CleanupPage from "./pages/Cleanup";
 import { NotFound } from "./pages/Placeholder";
@@ -32,7 +31,6 @@ export const App = createHashRouter([
               { path: "overview", element: <OverviewPane /> },
               { path: "footprints", element: <FootprintPane /> },
               { path: "hubs", element: <HubsPane /> },
-              { path: "tree", element: <TreePane /> },
             ],
           },
           { path: "*", element: <NotFound /> },

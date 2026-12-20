@@ -6,6 +6,3 @@ export const pkgPath = (id: string, tab?: "commands") =>
 
 export const cleanupPath = (id: string, list?: "oldest") =>
   `/cleanup/${seg(id)}${list ? `?list=${list}` : ""}`;
-
-export const treePath = (id: string) =>
-  `/insights/tree?tree=${encodeURIComponent(id)}`;

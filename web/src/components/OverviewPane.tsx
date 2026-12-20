@@ -31,8 +31,10 @@ export default function OverviewPane() {
       </dl>
       <ul className="mt-8 space-y-3 text-sm">
         <li><Link to="/insights/footprints" className={link}>Biggest footprints</Link><span className="text-muted">: packages you installed that pull in the most.</span></li>
-        <li><Link to="/insights/hubs" className={link}>Most depended on</Link><span className="text-muted">: packages the most others rely on.</span></li>
-        <li><Link to="/insights/tree" className={link}>Dependency tree</Link><span className="text-muted">: explore any package.</span></li>
+        <li>
+          <Link to="/insights/hubs" className={link}>Rankings</Link>
+          <span className="text-muted">: the packages the most others rely on, and the ones that need the most.</span>
+        </li>
         <li><Link to="/cleanup" className={link}>Cleanup</Link><span className="text-muted">: what you can remove.</span></li>
       </ul>
     </Pane>
