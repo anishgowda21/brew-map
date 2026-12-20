@@ -74,6 +74,16 @@ describe("removalImpact", () => {
       freed: ["x"],
     });
   });
+
+  test("does not claim a package that is alive only through install records", () => {
+    // `kept` has no visible dependents, yet the server says it isn't removable.
+    const g = build(
+      pkg("app", { on_request: true, needs: ["x"] }),
+      pkg("x"),
+      pkg("kept", { kind: "shared" }),
+    );
+    expect(removalImpact(g, "app")).toEqual({ breaks: [], freed: ["x"] });
+  });
 });
 
 describe("totalsOf", () => {

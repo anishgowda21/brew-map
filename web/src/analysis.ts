@@ -69,10 +69,14 @@ export interface RemovalImpact {
 export function removalImpact(byId: PkgMap, id: string): RemovalImpact {
   const breaks = [...reach(byId, id, "needed_by").keys()];
   const gone = new Set([id, ...breaks]);
+  const keptNow = reachableFromRoots(byId);
   const stillNeeded = reachableFromRoots(byId, gone);
-  // `removable` comes from the server, so that rule lives in one place (Go's markRemovable).
+  // Only packages the visible edges say are kept can be freed. A package that is alive for a reason
+  // we can't see (another package's install record) is never claimed as freed.
   const freed = [...byId.values()]
-    .filter((p) => !gone.has(p.id) && !stillNeeded.has(p.id) && !p.removable)
+    .filter(
+      (p) => keptNow.has(p.id) && !gone.has(p.id) && !stillNeeded.has(p.id),
+    )
     .map((p) => p.id);
   return { breaks: breaks.sort(), freed: freed.sort() };
 }

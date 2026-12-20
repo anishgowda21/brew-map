@@ -31,6 +31,13 @@ export function describeStatus(p: Pkg, byId: PkgMap): Status {
   }
   if (p.type === "cask")
     return { tone: "leaf", text: "Installed cask. Nothing depends on it." };
+  if (!p.on_request) {
+    // Not removable, not requested, and nothing declares it: other packages' install records keep it.
+    return {
+      tone: "shared",
+      text: "No package declares it directly, but other packages' install records still list it, so brew autoremove keeps it.",
+    };
+  }
   return {
     tone: "leaf",
     text: p.on_request

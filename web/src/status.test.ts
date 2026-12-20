@@ -37,4 +37,11 @@ describe("describeStatus", () => {
       "Installed cask. Nothing depends on it.",
     );
   });
+
+  test("a dependency kept only by install records", () => {
+    const g = build(pkg("kept", { kind: "shared" }));
+    const s = describeStatus(g.get("kept")!, g);
+    expect(s.tone).toBe("shared");
+    expect(s.text).toContain("install records");
+  });
 });

@@ -117,8 +117,9 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
     .join(", ");
   const when = installedOn(pkg.installed_at);
   const reason = `${pkg.on_request ? "Installed on request" : "Installed as a dependency"}${when ? `, ${when}` : ""}.`;
-  const homepage =
-    /^https?:\/\//.test(pkg.homepage ?? "") ? pkg.homepage : undefined;
+  const homepage = /^https?:\/\//.test(pkg.homepage ?? "")
+    ? pkg.homepage
+    : undefined;
 
   return (
     <section
@@ -129,25 +130,41 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
         <summary className="cursor-pointer list-none px-4 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink [&::-webkit-details-marker]:hidden">
           <div className="flex items-center gap-3">
             <PkgShape pkg={pkg} size="md" />
-            <h2 title={pkg.name} className="min-w-0 truncate font-mono text-base font-semibold">
+            <h2
+              title={pkg.name}
+              className="min-w-0 truncate font-mono text-base font-semibold"
+            >
               {pkg.name}
             </h2>
-            {pkg.version && <span className="shrink-0 text-xs text-muted">{pkg.version}</span>}
-            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${BADGE[status.tone]}`}>
+            {pkg.version && (
+              <span className="shrink-0 text-xs text-muted">{pkg.version}</span>
+            )}
+            <span
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${BADGE[status.tone]}`}
+            >
               {status.tone === "removable"
                 ? "Removable"
                 : status.tone === "shared"
-                  ? `Needed by ${pkg.needed_by.length}`
+                  ? pkg.needed_by.length > 0
+                    ? `Needed by ${pkg.needed_by.length}`
+                    : "Kept"
                   : "Leaf"}
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-muted">
               Details
-              <span aria-hidden className="transition-transform group-open:rotate-180">
+              <span
+                aria-hidden
+                className="transition-transform group-open:rotate-180"
+              >
                 ▾
               </span>
             </span>
           </div>
-          {pkg.desc && <p className="mt-0.5 truncate pl-6 text-xs text-muted">{pkg.desc}</p>}
+          {pkg.desc && (
+            <p className="mt-0.5 truncate pl-6 text-xs text-muted">
+              {pkg.desc}
+            </p>
+          )}
         </summary>
 
         <div className="space-y-3 px-4 pb-3 text-sm">
@@ -167,7 +184,11 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
           {pkg.desc && <p>{pkg.desc}</p>}
           <div className={`border-l-4 bg-soft px-3 py-2 ${TONE[status.tone]}`}>
             <p>{status.text}</p>
-            {status.because && <p className="mt-1 font-mono text-xs">{status.because.join(", ")}</p>}
+            {status.because && (
+              <p className="mt-1 font-mono text-xs">
+                {status.because.join(", ")}
+              </p>
+            )}
             <p className="mt-1 text-xs text-muted">{reason}</p>
           </div>
           <Link
@@ -178,9 +199,13 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
           </Link>
           {pkg.removable && (
             <div className="rounded-md bg-soft p-3">
-              <p className="text-xs text-muted">To preview what Homebrew itself would remove, run:</p>
+              <p className="text-xs text-muted">
+                To preview what Homebrew itself would remove, run:
+              </p>
               <div className="mt-1.5 flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate font-mono text-xs">brew autoremove --dry-run</code>
+                <code className="min-w-0 flex-1 truncate font-mono text-xs">
+                  brew autoremove --dry-run
+                </code>
                 <CopyButton text="brew autoremove --dry-run" />
               </div>
             </div>
@@ -220,9 +245,9 @@ export default function PackageDetail({ pkg }: { pkg: Pkg }) {
           <p className="mt-1.5">
             <span className="font-medium text-ink">Full chain</span> keeps
             following those links: what its dependencies need in turn, and what
-            needs the packages that need it. For example, if wget needs openssl@3
-            and openssl@3 needs ca-certificates, Direct links on wget shows only
-            openssl@3, while Full chain also shows ca-certificates.
+            needs the packages that need it. For example, if wget needs
+            openssl@3 and openssl@3 needs ca-certificates, Direct links on wget
+            shows only openssl@3, while Full chain also shows ca-certificates.
           </p>
         </div>
       )}
