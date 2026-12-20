@@ -1,11 +1,7 @@
 import { memo, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import type {
-  CmdFilters,
-  CmdSortKey,
-  CommandRow,
-} from "../commands";
+import type { CmdFilters, CmdSortKey, CommandRow } from "../commands";
 import { pkgPath } from "../lib/routes";
 import { cmdActions } from "../store/commands";
 import CopyButton from "./CopyButton";
@@ -13,7 +9,7 @@ import { PkgShape } from "./PkgShape";
 
 const ROW_H = 40;
 const GRID =
-  "grid grid-cols-[minmax(9rem,16rem)_minmax(9rem,16rem)_minmax(0,1fr)_6.5rem] items-center gap-3 px-4";
+  "grid grid-cols-[minmax(12rem,22rem)_minmax(9rem,16rem)_minmax(0,1fr)_6.5rem] items-center gap-3 px-4";
 
 const Row = memo(function Row({
   row,
@@ -32,15 +28,24 @@ const Row = memo(function Row({
       style={{ height: ROW_H, transform: `translateY(${start}px)` }}
     >
       <div role="cell" className="flex min-w-0 items-center gap-2">
-        <code title={row.name} className="truncate font-mono text-sm font-medium">
+        <code
+          title={row.name}
+          className="min-w-0 truncate font-mono text-sm font-medium"
+        >
           {row.name}
         </code>
+        {!row.linked && (
+          <span
+            title="Not linked into Homebrew's bin folder, so typing the name won't run this one. Either the package is keg-only or another package already owns this name. Run it by its full path."
+            className="shrink-0 rounded-full border border-line px-2 text-xs text-muted"
+          >
+            not on PATH
+          </span>
+        )}
         {row.others.length > 0 && (
           <button
             type="button"
-            title={`Also installed by ${row.others
-              .map((o) => o.name)
-              .join(", ")}. Click to show them all.`}
+            title={`Also installed by ${row.others.map((o) => (o.linked ? `${o.name} (linked)` : o.name)).join(", ")}. Click to show them all.`}
             onClick={() => cmdActions.setQuery(row.name)}
             className="shrink-0 rounded-full border border-needed px-2 text-xs font-medium text-needed-ink hover:bg-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
           >
@@ -94,9 +99,7 @@ function SortHead({
       }`}
     >
       {label}
-      {active && (
-        <span aria-hidden> {sort.dir === 1 ? "↑" : "↓"}</span>
-      )}
+      {active && <span aria-hidden> {sort.dir === 1 ? "↑" : "↓"}</span>}
     </button>
   );
 }

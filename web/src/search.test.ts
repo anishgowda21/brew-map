@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { filterPackages, matchQuery, type Filters } from "./search";
 import type { Pkg } from "./types";
+import { exe } from "./testing";
 
 const pkg = (name: string, over: Partial<Pkg> = {}): Pkg => ({
   id: name,
@@ -14,8 +15,7 @@ const pkg = (name: string, over: Partial<Pkg> = {}): Pkg => ({
   executables: [],
   ...over,
 });
-const cmds = (...names: string[]) =>
-  names.map((n) => ({ name: n, path: `/opt/homebrew/bin/${n}` }));
+const cmds = (...names: string[]) => names.map((n) => exe(n));
 
 const base: Filters = {
   query: "",

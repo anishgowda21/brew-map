@@ -4,6 +4,7 @@ export type PkgKind = "orphan" | "leaf" | "shared";
 export interface Executable {
   name: string;
   path: string;
+  type: "linked" | "keg_only";
 }
 
 export interface Pkg {
@@ -28,3 +29,5 @@ export interface Graph {
   generated_at: string; // RFC 3339
   nodes: Pkg[];
 }
+
+export const isLinked = (e: Executable) => e.type === "linked";

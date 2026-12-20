@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { buildCommandRows, filterCommands } from "../commands";
 import CommandsTable from "../components/CommandsTable";
+import { buildCommandRows, filterCommands } from "../commands";
 import { plural } from "../lib/format";
-import { cmdActions, useCmdStore } from "../store/commands";
 import { useGraphStore } from "../store/graph";
+import { cmdActions, useCmdStore } from "../store/commands";
+
+const chip = (on: boolean) =>
+  `rounded-full border px-3 py-1 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 focus-visible:ring-offset-surface ${
+    on ? "border-ink bg-ink text-bg" : "border-line bg-surface hover:border-ink"
+  }`;
 
 export default function CommandsPage() {
   const nodes = useGraphStore((s) => s.graph?.nodes);
@@ -12,6 +17,7 @@ export default function CommandsPage() {
     useShallow((s) => ({
       query: s.query,
       conflictsOnly: s.conflictsOnly,
+      unlinkedOnly: s.unlinkedOnly,
       sort: s.sort,
     })),
   );
@@ -23,6 +29,7 @@ export default function CommandsPage() {
     [built.rows, filters],
   );
 
+  // "/" jumps to search, like on the Packages page.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -39,6 +46,12 @@ export default function CommandsPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const count = (on: boolean, n: number) => (
+    <span className={`tabular-nums ${on ? "opacity-70" : "text-muted"}`}>
+      {n}
+    </span>
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -62,20 +75,18 @@ export default function CommandsPage() {
           type="button"
           aria-pressed={filters.conflictsOnly}
           onClick={cmdActions.toggleConflicts}
-          className={`rounded-full border px-3 py-1 text-xs font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 focus-visible:ring-offset-surface ${
-            filters.conflictsOnly
-              ? "border-ink bg-ink text-bg"
-              : "border-line bg-surface hover:border-ink"
-          }`}
+          className={chip(filters.conflictsOnly)}
         >
           Same name in 2+ packages{" "}
-          <span
-            className={`tabular-nums ${
-              filters.conflictsOnly ? "opacity-70" : "text-muted"
-            }`}
-          >
-            {built.conflictNames}
-          </span>
+          {count(filters.conflictsOnly, built.conflictNames)}
+        </button>
+        <button
+          type="button"
+          aria-pressed={filters.unlinkedOnly}
+          onClick={cmdActions.toggleUnlinked}
+          className={chip(filters.unlinkedOnly)}
+        >
+          Not on PATH {count(filters.unlinkedOnly, built.unlinked)}
         </button>
         <p className="ml-auto text-xs text-muted">
           Showing {items.length} of {built.rows.length} commands from{" "}
@@ -105,9 +116,11 @@ export default function CommandsPage() {
       )}
 
       <p className="shrink-0 border-t border-line px-4 py-2 text-xs text-muted">
-        A name provided by two packages usually means only one of them is linked
-        into your PATH (or neither, if it's keg-only). The server doesn't report
-        link status yet, so this page can't say which one wins.
+        "Not on PATH" means Homebrew didn't link the command into its bin
+        folder: the package is keg-only, or another package already owns that
+        name. Run those by their full path. Your shell can still pick a
+        different program with the same name earlier in PATH (for example one in
+        /usr/bin), and this page can't see that.
       </p>
     </div>
   );

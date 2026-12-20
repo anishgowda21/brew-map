@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { footprints, hubs, summarize } from "./insights";
-import { build, pkg } from "./testing";
+import { build, pkg, exe } from "./testing";
 
 describe("summarize", () => {
   test("counts each group", () => {
     const nodes = [
       pkg("mine", {
         on_request: true,
-        executables: [{ name: "m", path: "/m" }],
+        executables: [exe("m")],
       }),
       pkg("dep"),
       pkg("gone", { removable: true, kind: "orphan" }),
@@ -41,10 +41,7 @@ describe("footprints", () => {
   });
 
   test("casks are included", () => {
-    const g = build(
-      pkg("cask:app", { type: "cask", needs: ["x"] }),
-      pkg("x"),
-    );
+    const g = build(pkg("cask:app", { type: "cask", needs: ["x"] }), pkg("x"));
     expect(footprints(g).map((r) => [r.pkg.id, r.exclusive])).toEqual([
       ["cask:app", 1],
     ]);

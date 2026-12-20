@@ -1,28 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import {
-  buildCommandRows,
-  filterCommands,
-  type CmdFilters,
-} from "./commands";
-import { pkg } from "./testing";
-
-const exe = (name: string, dir: string) => ({
-  name,
-  path: `/opt/homebrew/opt/${dir}/bin/${name}`,
-});
+import { buildCommandRows, filterCommands, type CmdFilters } from "./commands";
+import { exe, pkg } from "./testing";
 
 const nodes = [
   pkg("poppler", {
     executables: [exe("pdftotext", "poppler"), exe("pdfsig", "poppler")],
   }),
-  pkg("xpdf", { executables: [exe("pdftotext", "xpdf")] }),
-  pkg("git", { executables: [exe("git", "git")] }),
+  pkg("xpdf", { executables: [exe("pdftotext", "xpdf", "keg_only")] }),
+  pkg("git", { executables: [exe("git")] }),
   pkg("lib"),
 ];
 
 const base: CmdFilters = {
   query: "",
   conflictsOnly: false,
+  unlinkedOnly: false,
   sort: { key: "name", dir: 1 },
 };
 const names = (rows: ReturnType<typeof filterCommands>) =>
@@ -30,25 +22,35 @@ const names = (rows: ReturnType<typeof filterCommands>) =>
 
 describe("buildCommandRows", () => {
   const built = buildCommandRows(nodes);
+  const row = (name: string, pkgName: string) =>
+    built.rows.find((r) => r.name === name && r.pkgName === pkgName)!;
 
   test("one row per executable", () => {
     expect(built.rows).toHaveLength(4);
     expect(built.packages).toBe(3);
   });
 
-  test("marks names that two packages install", () => {
-    const poppler = built.rows.find(
-      (r) => r.name === "pdftotext" && r.pkgName === "poppler",
-    )!;
-    expect(poppler.others).toEqual([{ id: "xpdf", name: "xpdf" }]);
+  test("marks names that two packages install, and which copy is linked", () => {
+    expect(row("pdftotext", "poppler").others).toEqual([
+      { id: "xpdf", name: "xpdf", linked: false },
+    ]);
+    expect(row("pdftotext", "xpdf").others).toEqual([
+      { id: "poppler", name: "poppler", linked: true },
+    ]);
     expect(built.conflictNames).toBe(1);
+  });
+
+  test("counts commands that are not on the PATH", () => {
+    expect(row("pdftotext", "xpdf").linked).toBe(false);
+    expect(row("git", "git").linked).toBe(true);
+    expect(built.unlinked).toBe(1);
   });
 
   test("the same name in bin and sbin of one package is not a clash", () => {
     const one = pkg("one", {
       executables: [
-        { name: "tool", path: "/opt/homebrew/opt/one/bin/tool" },
-        { name: "tool", path: "/opt/homebrew/opt/one/sbin/tool" },
+        exe("tool", "one"),
+        { ...exe("tool", "one"), path: "/opt/homebrew/opt/one/sbin/tool" },
       ],
     });
     const b = buildCommandRows([one]);
@@ -70,10 +72,7 @@ describe("filterCommands", () => {
   });
 
   test("sorts by package, descending", () => {
-    const f = {
-      ...base,
-      sort: { key: "package", dir: -1 } as const,
-    };
+    const f = { ...base, sort: { key: "package", dir: -1 } as const };
     expect(names(filterCommands(rows, f))[0]).toBe("pdftotext@xpdf");
   });
 
@@ -83,17 +82,21 @@ describe("filterCommands", () => {
     ).toEqual(["pdftotext@poppler", "pdftotext@xpdf"]);
   });
 
+  test("not on the PATH only", () => {
+    expect(
+      names(filterCommands(rows, { ...base, unlinkedOnly: true })),
+    ).toEqual(["pdftotext@xpdf"]);
+  });
+
   test("ranks name matches above package and path matches", () => {
     const rs = buildCommandRows([
-      pkg("digital", {
-        executables: [{ name: "dt", path: "/x/dt" }],
-      }),
+      pkg("digital", { executables: [{ ...exe("dt"), path: "/x/dt" }] }), // package name contains "git"
       pkg("misc", {
-        executables: [{ name: "run", path: "/opt/legit/bin/run" }],
-      }),
-      pkg("a", { executables: [{ name: "xgit", path: "/x/xgit" }] }),
-      pkg("b", { executables: [{ name: "gitk", path: "/x/gitk" }] }),
-      pkg("c", { executables: [{ name: "git", path: "/x/git" }] }),
+        executables: [{ ...exe("run"), path: "/opt/legit/bin/run" }],
+      }), // path contains "git"
+      pkg("a", { executables: [exe("xgit")] }), // name contains
+      pkg("b", { executables: [exe("gitk")] }), // name starts with
+      pkg("c", { executables: [exe("git")] }), // exact
     ]).rows;
     expect(
       filterCommands(rs, { ...base, query: " GIT " }).map((r) => r.name),

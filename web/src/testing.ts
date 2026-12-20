@@ -1,4 +1,4 @@
-import type { Pkg } from "./types";
+import type { Executable, Pkg } from "./types";
 
 export const pkg = (id: string, over: Partial<Pkg> = {}): Pkg => ({
   id,
@@ -11,6 +11,16 @@ export const pkg = (id: string, over: Partial<Pkg> = {}): Pkg => ({
   needed_by: [],
   executables: [],
   ...over,
+});
+
+export const exe = (
+  name: string,
+  dir = name,
+  type: Executable["type"] = "linked",
+): Executable => ({
+  name,
+  path: `/opt/homebrew/opt/${dir}/bin/${name}`,
+  type,
 });
 
 /** Builds the lookup and fills in `needed_by` from `needs`. */
