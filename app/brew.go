@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -58,25 +59,49 @@ type Cask struct {
 	Artifacts     []map[string]jsontext.Value `json:"artifacts"`
 }
 
+type CaskBinary struct {
+	Source string // real file inside the cask
+	Link   string // where brew links it, e.g. /opt/homebrew/bin/adb
+}
+
 type CaskDeps struct {
 	Formula []string `json:"formula"`
 	Cask    []string `json:"cask"`
 }
 
-func (c Cask) Commands() []string {
-	cmds := []string{}
+// Some will have absolute some reative
+// eg: /opt/homebrew/Caskroom/pkg/ver/platform-tools/adb
+// mitmproxy.app/Contents/MacOS/mitmdump
+func caskSource(prefix, token, version, source string) string {
+	if filepath.IsAbs(source) {
+		return source
+	}
+	return filepath.Join(prefix, "Caskroom", token, version, source)
+}
+
+func (c Cask) Binaries() []CaskBinary {
+	var out []CaskBinary
 	for _, a := range c.Artifacts {
-		_, isBinary := a["binary"]
-		raw, hasTarget := a["target"]
+		rawBin, isBinary := a["binary"]
+		rawTarget, hasTarget := a["target"]
+
 		if !isBinary || !hasTarget {
 			continue
 		}
-		var path string
-		if json.Unmarshal(raw, &path) == nil {
-			cmds = append(cmds, path)
+
+		var link string
+		if json.Unmarshal(rawTarget, &link) != nil {
+			continue
 		}
+
+		var parts []any
+		if json.Unmarshal(rawBin, &parts) != nil || len(parts) == 0 {
+			continue
+		}
+		source, _ := parts[0].(string)
+		out = append(out, CaskBinary{Source: source, Link: link})
 	}
-	return cmds
+	return out
 }
 
 func findBrew() (string, error) {

@@ -12,11 +12,14 @@ import (
 	"time"
 )
 
-const cacheVersion = 2
+const cacheVersion = 3
+
+// CaskBinary is one command a cask links into the prefix.
 
 type Executable struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
+	Type string `json:"type"` // "linked" | "keg_only"
 }
 
 type Node struct {
@@ -141,8 +144,13 @@ func buildGraph(info Info, prefix string) Graph {
 			n.Version = c.Version
 		}
 
-		for _, p := range c.Commands() {
-			n.Executables = append(n.Executables, Executable{Name: filepath.Base(p), Path: p})
+		for _, b := range c.Binaries() {
+			src := caskSource(prefix, c.Token, n.Version, b.Source)
+			typ := "keg_only"
+			if sameTarget(b.Link, src) {
+				typ = "linked"
+			}
+			n.Executables = append(n.Executables, Executable{Name: filepath.Base(b.Link), Path: b.Link, Type: typ})
 		}
 		for _, d := range c.DependsOn.Formula {
 			pending[id] = append(pending[id], ref{name: d})
@@ -200,6 +208,20 @@ func buildGraph(info Info, prefix string) Graph {
 	return Graph{Version: cacheVersion, GeneratedAt: time.Now().UTC(), Nodes: out}
 }
 
+// sameTarget reports whether link resolves to the same real file as source.
+func sameTarget(link, source string) bool {
+	got, err := filepath.EvalSymlinks(link)
+	if err != nil {
+		return false
+	}
+	want, err := filepath.EvalSymlinks(source)
+	return err == nil && got == want
+}
+
+func isLinked(prefix, sub, exe, kegPath string) bool {
+	return sameTarget(filepath.Join(prefix, sub, exe), kegPath)
+}
+
 func formulaExecutables(prefix, name string) []Executable {
 	var out []Executable
 	for _, sub := range []string{"bin", "sbin"} {
@@ -216,7 +238,13 @@ func formulaExecutables(prefix, name string) []Executable {
 				continue
 			}
 
-			out = append(out, Executable{Name: e.Name(), Path: p})
+			//check if exe is symlinked to <prefix>/bin/<exe>
+			if isLinked(prefix, sub, e.Name(), p) {
+				out = append(out, Executable{Name: e.Name(), Path: p, Type: "linked"})
+				continue
+			}
+
+			out = append(out, Executable{Name: e.Name(), Path: p, Type: "keg_only"})
 		}
 	}
 
