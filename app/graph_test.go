@@ -236,3 +236,31 @@ func TestDirectDependencies(t *testing.T) {
 		t.Error("b must stay reachable through a")
 	}
 }
+
+func TestRemovableUsesFullClosure(t *testing.T) {
+	yes, no := true, false
+
+	// r's receipt still lists j as inherited, but d (upgraded) no longer
+	// declares it, so no package declares j directly.
+	r := formula("r", true, "d", "j")
+	r.Installed[0].RuntimeDependencies[0].DeclaredDirectly = &yes
+	r.Installed[0].RuntimeDependencies[1].DeclaredDirectly = &no
+	d := formula("d", false)
+	j := formula("j", false)
+
+	g := buildGraph(Info{Formulae: []Formulae{r, d, j}}, t.TempDir())
+	nodes := map[string]Node{}
+	for _, n := range g.Nodes {
+		nodes[n.ID] = n
+	}
+
+	if nodes["j"].Kind != "shared" {
+		t.Error("j is still in r's closure, so it is a shared kind")
+	}
+	if nodes["j"].Removable {
+		t.Error("j is still in r's closure, so brew keeps it")
+	}
+	if len(nodes["j"].NeededBy) != 0 {
+		t.Errorf("needed_by should list direct dependents only, got %v", nodes["j"].NeededBy)
+	}
+}

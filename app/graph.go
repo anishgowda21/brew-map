@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const cacheVersion = 4
+const cacheVersion = 5
 
 // CaskBinary is one command a cask links into the prefix.
 
@@ -37,6 +37,7 @@ type Node struct {
 	Needs       []string     `json:"needs"`
 	NeededBy    []string     `json:"needed_by"`
 	Executables []Executable `json:"executables"`
+	closure     []string     // full runtime closure; used only by markRemovable
 }
 
 type Graph struct {
@@ -50,13 +51,11 @@ type ref struct {
 	name string
 }
 
-// directDeps returns the names to draw as edges. Homebrew's runtime_dependencies
-// is the whole closure; declared_directly marks what the package itself asks for.
-// If any entry has no flag (an old receipt), keep every entry rather than
-// silently dropping edges, since dropped edges make live packages look removable
+// splitDeps returns the direct dependencies (to draw as edges) and the whole
+// closure (for removability). If any entry has no declared_directly flag (an old
+// receipt), every entry counts as direct rather than silently dropping edges.
 
-func directDeps(rds []RuntimeDep) []string {
-	var all, direct []string
+func directDeps(rds []RuntimeDep) (direct, all []string) {
 	flagged := true
 
 	for _, d := range rds {
@@ -69,9 +68,9 @@ func directDeps(rds []RuntimeDep) []string {
 	}
 
 	if !flagged {
-		return all
+		return all, all
 	}
-	return direct
+	return direct, all
 }
 
 func activeKeg(f Formulae) *InstalledKeg {
@@ -109,6 +108,7 @@ func loadGraph(ctx context.Context) (Graph, error) {
 func buildGraph(info Info, prefix string) Graph {
 	nodes := make([]*Node, 0, len(info.Formulae)+len(info.Casks))
 	pending := map[string][]ref{}
+	pendingAll := map[string][]ref{}
 	formulaAlias := map[string]string{}
 	caskAlias := map[string]string{}
 	setDefault := func(m map[string]string, k, v string) {
@@ -130,12 +130,13 @@ func buildGraph(info Info, prefix string) Graph {
 		}
 
 		deps := []string{}
+		all := []string{}
 		if k := activeKeg(f); k != nil {
 			n.Version = k.Version
 			n.InstalledAt = k.Time
 			n.OnRequest = k.InstalledOnRequest
 			if len(k.RuntimeDependencies) > 0 {
-				deps = directDeps(k.RuntimeDependencies)
+				deps, all = directDeps(k.RuntimeDependencies)
 			}
 		}
 
@@ -143,8 +144,14 @@ func buildGraph(info Info, prefix string) Graph {
 			deps = f.Dependencies
 		}
 
+		if len(all) == 0 {
+			all = deps
+		}
 		for _, d := range deps {
 			pending[id] = append(pending[id], ref{name: d})
+		}
+		for _, d := range all {
+			pendingAll[id] = append(pendingAll[id], ref{name: d})
 		}
 		nodes = append(nodes, n)
 		formulaAlias[id] = id
@@ -185,25 +192,38 @@ func buildGraph(info Info, prefix string) Graph {
 		setDefault(caskAlias, c.FullToken, id)
 	}
 
+	resolve := func(refs []ref, self string) []string {
+		var out []string
+		seen := map[string]bool{}
+		for _, r := range refs {
+			m := formulaAlias
+			if r.cask {
+				m = caskAlias
+			}
+			t, ok := m[r.name]
+			if !ok || t == self || seen[t] {
+				continue
+			}
+			seen[t] = true
+			out = append(out, t)
+		}
+		return out
+	}
+
 	byID := make(map[string]*Node, len(nodes))
 	for _, n := range nodes {
 		byID[n.ID] = n
 	}
 
 	for _, n := range nodes {
-		seen := map[string]bool{}
-		for _, r := range pending[n.ID] {
-			m := formulaAlias
-			if r.cask {
-				m = caskAlias
-			}
-			t, ok := m[r.name]
-			if !ok || t == n.ID || seen[t] {
-				continue
-			}
-			seen[t] = true
-			n.Needs = append(n.Needs, t)
+		n.Needs = resolve(pending[n.ID], n.ID)
+		for _, t := range n.Needs {
 			byID[t].NeededBy = append(byID[t].NeededBy, n.ID)
+		}
+		if n.Type == "cask" {
+			n.closure = n.Needs // casks only record direct dependencies
+		} else {
+			n.closure = resolve(pendingAll[n.ID], n.ID)
 		}
 	}
 
@@ -216,8 +236,10 @@ func buildGraph(info Info, prefix string) Graph {
 		switch {
 		case len(n.NeededBy) > 0:
 			n.Kind = "shared"
-		case n.Type == "formula" && !n.OnRequest:
+		case n.Type == "formula" && !n.OnRequest && n.Removable:
 			n.Kind = "orphan"
+		case n.Type == "formula" && !n.OnRequest:
+			n.Kind = "shared" // kept by other packages' install records
 		default:
 			n.Kind = "leaf"
 		}
@@ -291,7 +313,7 @@ func markRemovable(nodes []*Node, byID map[string]*Node) {
 			continue
 		}
 		visited[id] = true
-		stack = append(stack, byID[id].Needs...)
+		stack = append(stack, byID[id].closure...)
 	}
 
 	for _, n := range nodes {
