@@ -11,7 +11,7 @@ export interface Pkg {
   id: string;
   name: string;
   type: PkgType;
-  kind: PkgKind; // structural: based only on direct links
+  kind: PkgKind; //orphan = brew autoremove would take it; shared = needed by, or recorded by, other packages
   tap?: string;
   desc?: string;
   homepage?: string;
