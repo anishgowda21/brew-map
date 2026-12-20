@@ -56,7 +56,7 @@ type ref struct {
 // closure (for removability). If any entry has no declared_directly flag (an old
 // receipt), every entry counts as direct rather than silently dropping edges.
 
-func directDeps(rds []RuntimeDep) (direct, all []string) {
+func splitDeps(rds []RuntimeDep) (direct, all []string) {
 	flagged := true
 
 	for _, d := range rds {
@@ -137,7 +137,7 @@ func buildGraph(info Info, prefix string) Graph {
 			n.InstalledAt = k.Time
 			n.OnRequest = k.InstalledOnRequest
 			if len(k.RuntimeDependencies) > 0 {
-				deps, all = directDeps(k.RuntimeDependencies)
+				deps, all = splitDeps(k.RuntimeDependencies)
 			}
 		}
 
