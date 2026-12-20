@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"encoding/json/jsontext"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 // formula builds a minimal installed formula with the given runtime dependencies.
 func formula(name string, onRequest bool, deps ...string) Formulae {
@@ -18,6 +23,43 @@ func formula(name string, onRequest bool, deps ...string) Formulae {
 			RuntimeDependencies: rds,
 		}},
 	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func fakeKeg(t *testing.T, prefix, name, sub, exe string) {
+	t.Helper()
+	dir := filepath.Join(prefix, "Cellar", name, "1.0", sub)
+	must(t, os.MkdirAll(dir, 0o755))
+	must(t, os.WriteFile(filepath.Join(dir, exe), []byte("#!/bin/sh\n"), 0o755))
+	must(t, os.MkdirAll(filepath.Join(prefix, "opt"), 0o755))
+	opt := filepath.Join(prefix, "opt", name)
+	if _, err := os.Lstat(opt); err != nil {
+		must(t, os.Symlink(filepath.Join(prefix, "Cellar", name, "1.0"), opt))
+	}
+}
+
+func link(t *testing.T, prefix, name, sub, exe string) {
+	t.Helper()
+	must(t, os.MkdirAll(filepath.Join(prefix, sub), 0o755))
+	target := filepath.Join(prefix, "Cellar", name, "1.0", sub, exe)
+	must(t, os.Symlink(target, filepath.Join(prefix, sub, exe)))
+}
+
+func execType(t *testing.T, exes []Executable, name string) string {
+	t.Helper()
+	for _, e := range exes {
+		if e.Name == name {
+			return e.Type
+		}
+	}
+	t.Fatalf("executable %q not found in %v", name, exes)
+	return ""
 }
 
 func TestRemovable(t *testing.T) {
@@ -88,6 +130,76 @@ func TestDependencyFallback(t *testing.T) {
 	for _, n := range g.Nodes {
 		if n.ID == "q" && n.Removable {
 			t.Error("q must not be removable: p still declares it")
+		}
+	}
+}
+
+func TestFormulaExecutablesLinkState(t *testing.T) {
+	prefix := t.TempDir()
+
+	// "alpha" and "beta" both ship `foo`, but only alpha is linked.
+	fakeKeg(t, prefix, "alpha", "bin", "foo")
+	link(t, prefix, "alpha", "bin", "foo")
+	fakeKeg(t, prefix, "beta", "bin", "foo")
+
+	// A dangling link must not count as linked.
+	fakeKeg(t, prefix, "zeta", "bin", "zed")
+	must(t, os.Symlink(filepath.Join(prefix, "gone"), filepath.Join(prefix, "bin", "zed")))
+
+	// "gamma" is wholly unlinked (keg-only style).
+	fakeKeg(t, prefix, "gamma", "bin", "gamma-tool")
+
+	// "delta" ships an sbin command that is linked into <prefix>/sbin.
+	fakeKeg(t, prefix, "delta", "sbin", "delta-d")
+	link(t, prefix, "delta", "sbin", "delta-d")
+
+	// A plain file that is not a symlink must not count as linked.
+	fakeKeg(t, prefix, "epsilon", "bin", "eps")
+	must(t, os.WriteFile(filepath.Join(prefix, "bin", "eps"), []byte("x"), 0o755))
+
+	cases := []struct {
+		pkg, exe, want string
+	}{
+		{"alpha", "foo", "linked"},
+		{"beta", "foo", "keg_only"}, // same name, but alpha owns the link
+		{"gamma", "gamma-tool", "keg_only"},
+		{"delta", "delta-d", "linked"}, // checks sbin, not bin
+		{"epsilon", "eps", "keg_only"}, // foreign plain file
+		{"zeta", "zed", "keg_only"},
+	}
+	for _, c := range cases {
+		t.Run(c.pkg+"/"+c.exe, func(t *testing.T) {
+			got := execType(t, formulaExecutables(prefix, c.pkg), c.exe)
+			if got != c.want {
+				t.Errorf("%s/%s: got %q, want %q", c.pkg, c.exe, got, c.want)
+			}
+		})
+	}
+}
+
+func TestCaskBinaries(t *testing.T) {
+	c := Cask{Artifacts: []map[string]jsontext.Value{
+		{"binary": jsontext.Value(`["/room/adb"]`), "target": jsontext.Value(`"/bin/adb"`)},
+		{"zap": jsontext.Value(`[]`)},
+	}}
+	got := c.Binaries()
+	if len(got) != 1 || got[0].Source != "/room/adb" || got[0].Link != "/bin/adb" {
+		t.Errorf("got %+v", got)
+	}
+}
+
+func TestCaskSource(t *testing.T) {
+	cases := []struct{ source, want string }{
+		{"/opt/homebrew/Caskroom/android-platform-tools/37.0.3/platform-tools/adb",
+			"/opt/homebrew/Caskroom/android-platform-tools/37.0.3/platform-tools/adb"},
+		{"mitmproxy.app/Contents/MacOS/mitmdump",
+			"/opt/homebrew/Caskroom/mitmproxy/12.0/mitmproxy.app/Contents/MacOS/mitmdump"},
+		{"/usr/local/share/dotnet/dotnet", "/usr/local/share/dotnet/dotnet"},
+	}
+	for _, c := range cases {
+		got := caskSource("/opt/homebrew", "mitmproxy", "12.0", c.source)
+		if got != c.want {
+			t.Errorf("caskSource(%q) = %q, want %q", c.source, got, c.want)
 		}
 	}
 }
