@@ -1,6 +1,11 @@
+const seg = (id: string) =>
+  id.split("/").map(encodeURIComponent).join("/");
+
 export const pkgPath = (id: string, tab?: "commands") =>
-  `/packages/${id.split("/").map(encodeURIComponent).join("/")}${tab ? `?tab=${tab}` : ""}`;
-export const cleanupPath = (id: string) =>
-  `/cleanup?remove=${encodeURIComponent(id)}`;
+  `/packages/${seg(id)}${tab ? `?tab=${tab}` : ""}`;
+
+export const cleanupPath = (id: string, list?: "oldest") =>
+  `/cleanup/${seg(id)}${list ? `?list=${list}` : ""}`;
+
 export const treePath = (id: string) =>
-  `/insights?tree=${encodeURIComponent(id)}`;
+  `/insights/tree?tree=${encodeURIComponent(id)}`;

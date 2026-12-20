@@ -35,7 +35,7 @@ export default function PackagePicker({
   };
 
   return (
-    <div>
+    <div className="relative max-w-md">
       <label htmlFor={id} className="sr-only">{label}</label>
       <input
         id={id}
@@ -45,32 +45,39 @@ export default function PackagePicker({
         placeholder="Search for a package"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        onBlur={() => setQuery("")}
         onKeyDown={(e) => {
           if (e.key === "Enter" && matches[0]) pick(matches[0].id);
           if (e.key === "Escape") setQuery("");
         }}
-        className="w-full max-w-md rounded-md border border-line bg-bg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        className="w-full rounded-md border border-line bg-bg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
       />
-      {query.trim() &&
-        (matches.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No package matches.</p>
-        ) : (
-          <ul className="mt-2 max-w-md divide-y divide-line rounded-md border border-line bg-surface">
-            {matches.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => pick(p.id)}
-                  className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
-                >
-                  <PkgShape pkg={p} />
-                  <span className="shrink-0 font-mono text-sm">{p.name}</span>
-                  <span className="truncate text-xs text-muted">{p.desc}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ))}
+      {query.trim() && (
+        <div
+          onMouseDown={(e) => e.preventDefault()}
+          className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-lg"
+        >
+          {matches.length === 0 ? (
+            <p className="px-3 py-2 text-sm text-muted">No package matches.</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {matches.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    onClick={() => pick(p.id)}
+                    className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
+                  >
+                    <PkgShape pkg={p} />
+                    <span className="shrink-0 font-mono text-sm">{p.name}</span>
+                    <span className="truncate text-xs text-muted">{p.desc}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

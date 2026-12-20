@@ -33,3 +33,37 @@ export function buildTree(byId: PkgMap, rootId: string, dir: Direction) {
 
   return { root: visit(rootPkg, false), unique: seen.size };
 }
+
+export interface TreeRow {
+  key: string;
+  node: TreeNode;
+  depth: number;
+}
+
+const childKey = (parent: string, c: TreeNode) =>
+  `${parent}\0${c.pkg.id}`;
+
+export function expandKeys(root: TreeNode, depth: number): Set<string> {
+  const out = new Set<string>();
+  const walk = (n: TreeNode, key: string, d: number) => {
+    if (n.children.length === 0 || d >= depth) return;
+    out.add(key);
+    for (const c of n.children) walk(c, childKey(key, c), d + 1);
+  };
+  walk(root, root.pkg.id, 0);
+  return out;
+}
+
+export function flattenTree(
+  root: TreeNode,
+  expanded: ReadonlySet<string>,
+): TreeRow[] {
+  const rows: TreeRow[] = [];
+  const walk = (n: TreeNode, key: string, depth: number) => {
+    rows.push({ key, node: n, depth });
+    if (expanded.has(key))
+      for (const c of n.children) walk(c, childKey(key, c), depth + 1);
+  };
+  walk(root, root.pkg.id, 0);
+  return rows;
+}

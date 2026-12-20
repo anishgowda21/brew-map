@@ -9,7 +9,7 @@ export function Placeholder({ title, step }: { title: string; step: number }) {
 
 export function NotFound() {
   return (
-    <div className="p-5 text-sm">
+    <div className="h-full overflow-auto p-5 text-sm">
       <h2 className="text-base font-semibold">Page not found</h2>
       <a className="mt-2 inline-block underline" href="#/packages">
         Go to packages

@@ -92,7 +92,7 @@ function Tabs() {
 
 function LoadError({ message, retry }: { message: string; retry: () => void }) {
   return (
-    <div role="alert" className="mx-auto max-w-md p-8 text-center">
+    <div role="alert" className="mx-auto h-full max-w-md overflow-auto p-8 text-center">
       <h2 className="text-base font-semibold">Couldn't read Homebrew</h2>
       <p className="mt-2 break-words font-mono text-xs text-muted">{message}</p>
       <p className="mt-3 text-sm text-muted">
@@ -148,7 +148,7 @@ export default function AppShell() {
         </div>
       )}
 
-      <main className="min-h-0 flex-1 overflow-auto">
+      <main className="min-h-0 flex-1 overflow-hidden">
         {graph ? (
           <Outlet />
         ) : error ? (
