@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const cacheVersion = 5
+const cacheVersion = 6
 
 // CaskBinary is one command a cask links into the prefix.
 
@@ -34,6 +34,7 @@ type Node struct {
 	InstalledAt int64        `json:"installed_at,omitzero"`
 	OnRequest   bool         `json:"on_request"`
 	Removable   bool         `json:"removable"`
+	HeldBy      []string     `json:"held_by,omitzero"`
 	Needs       []string     `json:"needs"`
 	NeededBy    []string     `json:"needed_by"`
 	Executables []Executable `json:"executables"`
@@ -229,10 +230,20 @@ func buildGraph(info Info, prefix string) Graph {
 
 	markRemovable(nodes, byID)
 
+	for _, n := range nodes {
+		for _, id := range n.closure {
+			t := byID[id]
+			if t.Type == "formula" && !t.OnRequest && !t.Removable && len(t.NeededBy) == 0 {
+				t.HeldBy = append(t.HeldBy, n.ID)
+			}
+		}
+	}
+
 	out := make([]Node, 0, len(nodes))
 	for _, n := range nodes {
 		slices.Sort(n.Needs)
 		slices.Sort(n.NeededBy)
+		slices.Sort(n.HeldBy)
 		switch {
 		case len(n.NeededBy) > 0:
 			n.Kind = "shared"

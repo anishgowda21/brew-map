@@ -263,4 +263,7 @@ func TestRemovableUsesFullClosure(t *testing.T) {
 	if len(nodes["j"].NeededBy) != 0 {
 		t.Errorf("needed_by should list direct dependents only, got %v", nodes["j"].NeededBy)
 	}
+	if !slices.Equal(nodes["j"].HeldBy, []string{"r"}) {
+		t.Errorf("j.HeldBy = %v, want [r]", nodes["j"].HeldBy)
+	}
 }
