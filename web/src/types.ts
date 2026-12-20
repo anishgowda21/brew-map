@@ -19,6 +19,7 @@ export interface Pkg {
   installed_at?: number; // Unix seconds
   on_request: boolean;
   removable: boolean; // `brew autoremove` would take it
+  held_by?: string[];
   needs: string[];
   needed_by: string[];
   executables: Executable[];

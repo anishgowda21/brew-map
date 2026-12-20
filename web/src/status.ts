@@ -5,9 +5,10 @@ import type { Pkg } from "./types";
 export interface Status {
   tone: "removable" | "leaf" | "shared";
   text: string;
-  /** Names of the packages that only exist because of each other. */
   because?: string[];
 }
+
+const NAMES_SHOWN = 8;
 
 export function describeStatus(p: Pkg, byId: PkgMap): Status {
   if (p.removable) {
@@ -31,17 +32,24 @@ export function describeStatus(p: Pkg, byId: PkgMap): Status {
   }
   if (p.type === "cask")
     return { tone: "leaf", text: "Installed cask. Nothing depends on it." };
+
   if (!p.on_request) {
-    // Not removable, not requested, and nothing declares it: other packages' install records keep it.
+    const holders = p.held_by ?? [];
+    if (holders.length === 0) {
+      return {
+        tone: "shared",
+        text: "No package declares it directly, but other packages' install records still list it, so brew autoremove keeps it.",
+      };
+    }
+    const names = holders.map((id) => byId.get(id)?.name ?? id);
     return {
       tone: "shared",
-      text: "No package declares it directly, but other packages' install records still list it, so brew autoremove keeps it.",
+      text: `No package declares it directly, but the install records of ${plural(holders.length, "package")} still list it, so brew autoremove keeps it:`,
+      because:
+        names.length > NAMES_SHOWN
+          ? [...names.slice(0, NAMES_SHOWN), `and ${names.length - NAMES_SHOWN} more`]
+          : names,
     };
   }
-  return {
-    tone: "leaf",
-    text: p.on_request
-      ? "Installed by you. Nothing else needs it."
-      : "Installed as a dependency. Nothing else needs it.",
-  };
+  return { tone: "leaf", text: "Installed by you. Nothing else needs it." };
 }

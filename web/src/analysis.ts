@@ -60,25 +60,34 @@ export function reachableFromRoots(
 }
 
 export interface RemovalImpact {
-  /** Packages that depend (directly or not) on the one you remove, so they'd break. */
+  /** Packages that depend on it, directly or through others. */
   breaks: string[];
-  /** If you uninstall the package and everything in `breaks`, autoremove could also take these. */
+  /** Packages whose install records list it although none declares it. */
+  recorded: string[];
+  /** If you uninstall the package and everything above, autoremove could also take these. */
   freed: string[];
 }
 
 export function removalImpact(byId: PkgMap, id: string): RemovalImpact {
-  const breaks = [...reach(byId, id, "needed_by").keys()];
-  const gone = new Set([id, ...breaks]);
+  const declared = [...reach(byId, id, "needed_by").keys()];
+  const declaredSet = new Set(declared);
+  const recorded = (byId.get(id)?.held_by ?? []).filter(
+    (h) => !declaredSet.has(h),
+  );
+
+  const gone = new Set([id, ...declared, ...recorded]);
   const keptNow = reachableFromRoots(byId);
   const stillNeeded = reachableFromRoots(byId, gone);
-  // Only packages the visible edges say are kept can be freed. A package that is alive for a reason
-  // we can't see (another package's install record) is never claimed as freed.
   const freed = [...byId.values()]
     .filter(
       (p) => keptNow.has(p.id) && !gone.has(p.id) && !stillNeeded.has(p.id),
     )
     .map((p) => p.id);
-  return { breaks: breaks.sort(), freed: freed.sort() };
+  return {
+    breaks: declared.sort(),
+    recorded: recorded.sort(),
+    freed: freed.sort(),
+  };
 }
 
 export interface Totals {

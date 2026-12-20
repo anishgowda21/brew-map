@@ -19,6 +19,7 @@ export default function ImpactView({ target }: { target: Pkg }) {
   );
   const status = describeStatus(target, byId);
   const uses = usesCommand(target);
+  const blocked = impact.breaks.length + impact.recorded.length;
 
   return (
     <div className="mx-auto max-w-3xl p-6">
@@ -39,31 +40,57 @@ export default function ImpactView({ target }: { target: Pkg }) {
         <p>{status.text}</p>
         {status.because && <p className="mt-1 font-mono text-xs">{status.because.join(", ")}</p>}
       </div>
-      <h3 className="mt-6 text-sm font-semibold">
-        {impact.breaks.length > 0
-          ? `${plural(impact.breaks.length, "installed package")} would break`
-          : "Nothing installed needs it"}
-      </h3>
       {impact.breaks.length > 0 ? (
         <>
+          <h3 className="mt-6 text-sm font-semibold">
+            {plural(impact.breaks.length, "installed package")} would break
+          </h3>
           <p className="mt-1 text-sm text-muted">
             These depend on it, directly or through other packages.
           </p>
           <PkgChips ids={impact.breaks} href={cleanupPath} />
         </>
-      ) : (
-        <p className="mt-1 text-sm text-muted">Removing it breaks nothing.</p>
+      ) : null}
+
+      {impact.recorded.length > 0 && (
+        <>
+          <h3 className="mt-6 text-sm font-semibold">
+            {plural(impact.recorded.length, "package")} still list it in their install records
+          </h3>
+          <p className="mt-1 text-sm text-muted">
+            None of them declares it as a dependency, but Homebrew checks install records when you uninstall
+            something, so it would most likely refuse until those packages are reinstalled or removed.
+          </p>
+          <PkgChips ids={impact.recorded} href={cleanupPath} />
+        </>
       )}
+
+      {blocked === 0 && (
+        <>
+          <h3 className="mt-6 text-sm font-semibold">Nothing installed needs it</h3>
+          <p className="mt-1 text-sm text-muted">Removing it breaks nothing.</p>
+        </>
+      )}
+
       <h3 className="mt-6 text-sm font-semibold">
         {impact.freed.length > 0
           ? `${plural(impact.freed.length, "more package")} could then be removed`
           : "Nothing else would become removable"}
       </h3>
       {impact.freed.length > 0 ? (
-        <PkgChips ids={impact.freed} href={cleanupPath} />
+        <>
+          <p className="mt-1 text-sm text-muted">
+            {blocked > 0
+              ? "If you also removed everything listed above, brew autoremove could take these too:"
+              : "Afterwards, brew autoremove could take these too:"}
+          </p>
+          <PkgChips ids={impact.freed} href={cleanupPath} />
+        </>
       ) : (
         <p className="mt-1 text-sm text-muted">
-          Everything it needs is also needed by something else you keep.
+          {target.needs.length > 0
+            ? "Everything it needs is also needed by something else you keep."
+            : "It needs no other packages."}
         </p>
       )}
       <div className="mt-6 space-y-2">

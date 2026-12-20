@@ -44,4 +44,26 @@ describe("describeStatus", () => {
     expect(s.tone).toBe("shared");
     expect(s.text).toContain("install records");
   });
+
+  test("names the packages whose install records keep a dependency alive", () => {
+    const g = build(
+      pkg("holder", { on_request: true }),
+      pkg("kept", { kind: "shared", held_by: ["holder"] }),
+    );
+    const s = describeStatus(g.get("kept")!, g);
+    expect(s.tone).toBe("shared");
+    expect(s.because).toEqual(["holder"]);
+  });
+
+  test("a long list of holders is shortened", () => {
+    const held_by = Array.from({ length: 12 }, (_, i) => `h${i}`);
+    const holders = held_by.map((id) => pkg(id, { on_request: true }));
+    const g = build(
+      ...holders,
+      pkg("kept", { kind: "shared", held_by }),
+    );
+    const s = describeStatus(g.get("kept")!, g);
+    expect(s.because).toHaveLength(9);
+    expect(s.because!.at(-1)).toBe("and 4 more");
+  });
 });

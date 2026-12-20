@@ -23,7 +23,11 @@ interface GraphState {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-const derive = (graph: Graph) => {
+const normalize = (n: Pkg): Pkg =>
+  n.kind === "orphan" && !n.removable ? { ...n, kind: "shared" } : n;
+
+const derive = (raw: Graph) => {
+  const graph: Graph = { ...raw, nodes: raw.nodes.map(normalize) };
   const byId = new Map(graph.nodes.map((n) => [n.id, n] as const));
   let formulae = 0;
   let removable = 0;

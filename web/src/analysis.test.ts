@@ -40,6 +40,7 @@ describe("removalImpact", () => {
   test("lists dependents that break and what would be freed", () => {
     expect(removalImpact(g, "lib1")).toEqual({
       breaks: ["app"],
+      recorded: [],
       freed: ["lib2"],
     });
   });
@@ -47,6 +48,7 @@ describe("removalImpact", () => {
   test("removing a widely shared package breaks everything above it", () => {
     expect(removalImpact(g, "shared")).toEqual({
       breaks: ["app", "lib1", "lib2", "other"],
+      recorded: [],
       freed: [],
     });
   });
@@ -63,6 +65,7 @@ describe("removalImpact", () => {
     );
     expect(removalImpact(g, "app")).toEqual({
       breaks: [],
+      recorded: [],
       freed: ["a", "b"],
     });
   });
@@ -71,6 +74,7 @@ describe("removalImpact", () => {
     const g = build(pkg("cask:app", { type: "cask", needs: ["x"] }), pkg("x"));
     expect(removalImpact(g, "cask:app")).toEqual({
       breaks: [],
+      recorded: [],
       freed: ["x"],
     });
   });
@@ -82,7 +86,24 @@ describe("removalImpact", () => {
       pkg("x"),
       pkg("kept", { kind: "shared" }),
     );
-    expect(removalImpact(g, "app")).toEqual({ breaks: [], freed: ["x"] });
+    expect(removalImpact(g, "app")).toEqual({
+      breaks: [],
+      recorded: [],
+      freed: ["x"],
+    });
+  });
+
+  test("install records count even though no edge shows them", () => {
+    const g = build(
+      pkg("app", { on_request: true, needs: ["holder"] }),
+      pkg("holder"),
+      pkg("kept", { kind: "shared", held_by: ["holder"] }),
+    );
+    expect(removalImpact(g, "kept")).toEqual({
+      breaks: [],
+      recorded: ["holder"],
+      freed: [],
+    });
   });
 });
 
