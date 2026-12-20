@@ -66,4 +66,15 @@ describe("removalImpact", () => {
       freed: ["a", "b"],
     });
   });
+
+  test("removing a cask frees the formulae only it needed", () => {
+    const g = build(
+      pkg("cask:app", { type: "cask", needs: ["x"] }),
+      pkg("x"),
+    );
+    expect(removalImpact(g, "cask:app")).toEqual({
+      breaks: [],
+      freed: ["x"],
+    });
+  });
 });

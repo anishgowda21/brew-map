@@ -3,7 +3,8 @@ import AppShell from "./components/AppShell";
 import RouteError from "./components/RouteError";
 import CommandsPage from "./pages/Commands";
 import CleanupPage from "./pages/Cleanup";
-import { NotFound, Placeholder } from "./pages/Placeholder";
+import InsightsPage from "./pages/Insights";
+import { NotFound } from "./pages/Placeholder";
 import PackagesPage from "./pages/Packages";
 
 export const App = createHashRouter([
@@ -19,10 +20,7 @@ export const App = createHashRouter([
           { path: "packages/*", element: <PackagesPage /> },
           { path: "commands", element: <CommandsPage /> },
           { path: "cleanup", element: <CleanupPage /> },
-          {
-            path: "insights",
-            element: <Placeholder title="Insights" step={8} />,
-          },
+          { path: "insights", element: <InsightsPage /> },
           { path: "*", element: <NotFound /> },
         ],
       },

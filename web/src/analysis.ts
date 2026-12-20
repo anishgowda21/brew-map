@@ -29,10 +29,14 @@ export function reach(
   return dist;
 }
 
-/** Used only for what-if removals. The live flag is the server's p.removable. */
-function reachableFromRoots(
+/**
+ * Packages some root still needs. Packages in `skip` count as uninstalled, and the
+ * dependencies of `noExpand` are ignored (the package itself is still counted).
+ */
+export function reachableFromRoots(
   byId: PkgMap,
   skip: ReadonlySet<string> = new Set(),
+  noExpand?: string,
 ): Set<string> {
   const seen = new Set<string>();
   const stack: string[] = [];
@@ -43,7 +47,9 @@ function reachableFromRoots(
     }
   }
   while (stack.length > 0) {
-    for (const t of byId.get(stack.pop()!)?.needs ?? []) {
+    const id = stack.pop()!;
+    if (id === noExpand) continue;
+    for (const t of byId.get(id)?.needs ?? []) {
       if (!skip.has(t) && !seen.has(t)) {
         seen.add(t);
         stack.push(t);

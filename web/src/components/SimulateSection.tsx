@@ -1,41 +1,24 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import { removalImpact } from "../analysis";
 import { uninstallCommand, usesCommand } from "../cleanup";
 import { plural } from "../lib/format";
 import { pkgPath } from "../lib/routes";
-import { filterPackages, type Filters } from "../search";
 import { useGraphStore } from "../store/graph";
 import CommandBox from "./CommandBox";
 import { PkgChips } from "./PkgChip";
 import { PkgShape } from "./PkgShape";
-
-const BASE: Filters = {
-  query: "",
-  status: "all",
-  type: "all",
-  provides: "all",
-  sort: { key: "name", dir: 1 },
-};
+import PackagePicker from "./PackagePicker";
 
 export default function SimulateSection() {
   const [params, setParams] = useSearchParams();
-  const nodes = useGraphStore((s) => s.graph?.nodes);
   const byId = useGraphStore((s) => s.byId);
-  const [query, setQuery] = useState("");
 
   const target = byId.get(params.get("remove") ?? "");
   const targetId = target?.id;
   const impact = useMemo(
     () => (target ? removalImpact(byId, target.id) : null),
     [byId, target],
-  );
-  const matches = useMemo(
-    () =>
-      query.trim()
-        ? filterPackages(nodes ?? [], { ...BASE, query }).items.slice(0, 8)
-        : [],
-    [nodes, query],
   );
 
   useEffect(() => {
@@ -45,10 +28,8 @@ export default function SimulateSection() {
         ?.scrollIntoView({ block: "start" });
   }, [targetId]);
 
-  const pick = (id: string) => {
+  const pick = (id: string) =>
     setParams({ remove: id }, { replace: true });
-    setQuery("");
-  };
   const clear = () => setParams({}, { replace: true });
   const uses = target ? usesCommand(target) : null;
 
@@ -62,44 +43,13 @@ export default function SimulateSection() {
         afterwards.
       </p>
 
-      <label htmlFor="sim-search" className="sr-only">
-        Find a package to simulate removing
-      </label>
-      <input
-        id="sim-search"
-        type="search"
-        autoComplete="off"
-        spellCheck={false}
-        placeholder="Search for a package"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && matches[0]) pick(matches[0].id);
-          if (e.key === "Escape") setQuery("");
-        }}
-        className="mt-3 w-full max-w-md rounded-md border border-line bg-bg px-3 py-2 text-sm placeholder:text-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-      />
-
-      {query.trim() &&
-        (matches.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No package matches.</p>
-        ) : (
-          <ul className="mt-2 max-w-md divide-y divide-line rounded-md border border-line bg-surface">
-            {matches.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => pick(p.id)}
-                  className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
-                >
-                  <PkgShape pkg={p} />
-                  <span className="shrink-0 font-mono text-sm">{p.name}</span>
-                  <span className="truncate text-xs text-muted">{p.desc}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ))}
+      <div className="mt-3">
+        <PackagePicker
+          id="sim-search"
+          label="Find a package to simulate removing"
+          onPick={pick}
+        />
+      </div>
 
       {target && impact && (
         <div className="mt-5 rounded-md border border-line bg-surface p-4">

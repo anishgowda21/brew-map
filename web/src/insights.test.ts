@@ -1,0 +1,65 @@
+import { describe, expect, test } from "bun:test";
+import { footprints, hubs, summarize } from "./insights";
+import { build, pkg } from "./testing";
+
+describe("summarize", () => {
+  test("counts each group", () => {
+    const nodes = [
+      pkg("mine", {
+        on_request: true,
+        executables: [{ name: "m", path: "/m" }],
+      }),
+      pkg("dep"),
+      pkg("gone", { removable: true, kind: "orphan" }),
+      pkg("cask:app", { type: "cask" }),
+    ];
+    expect(summarize(nodes)).toEqual({
+      formulae: 3,
+      casks: 1,
+      requested: 2,
+      pulledIn: 2,
+      removable: 1,
+      commands: 1,
+    });
+  });
+});
+
+describe("footprints", () => {
+  test("counts only what a package alone keeps alive", () => {
+    const g = build(
+      pkg("app", { on_request: true, needs: ["lib1", "lib2"] }),
+      pkg("other", { on_request: true, needs: ["shared"] }),
+      pkg("lib1", { needs: ["shared"] }),
+      pkg("lib2", { needs: ["shared"] }),
+      pkg("shared"),
+    );
+    const rows = footprints(g);
+    expect(rows.find((r) => r.pkg.id === "app")).toMatchObject({
+      pulls: 3,
+      exclusive: 2,
+    });
+  });
+
+  test("casks are included", () => {
+    const g = build(
+      pkg("cask:app", { type: "cask", needs: ["x"] }),
+      pkg("x"),
+    );
+    expect(footprints(g).map((r) => [r.pkg.id, r.exclusive])).toEqual([
+      ["cask:app", 1],
+    ]);
+  });
+});
+
+describe("hubs", () => {
+  test("most depended-on first", () => {
+    const g = build(
+      pkg("a", { needs: ["z", "y"] }),
+      pkg("b", { needs: ["z", "y"] }),
+      pkg("c", { needs: ["z"] }),
+      pkg("y"),
+      pkg("z"),
+    );
+    expect(hubs([...g.values()]).map((p) => p.id)).toEqual(["z", "y"]);
+  });
+});
