@@ -1,6 +1,7 @@
 import { createHashRouter, Navigate } from "react-router";
 import AppShell from "./components/AppShell";
 import RouteError from "./components/RouteError";
+import CommandsPage from "./pages/Commands";
 import { NotFound, Placeholder } from "./pages/Placeholder";
 import PackagesPage from "./pages/Packages";
 
@@ -15,10 +16,7 @@ export const App = createHashRouter([
         children: [
           { index: true, element: <Navigate to="/packages" replace /> },
           { path: "packages/*", element: <PackagesPage /> },
-          {
-            path: "commands",
-            element: <Placeholder title="Commands" step={6} />,
-          },
+          { path: "commands", element: <CommandsPage /> },
           {
             path: "cleanup",
             element: <Placeholder title="Cleanup" step={7} />,
