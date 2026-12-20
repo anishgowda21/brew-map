@@ -15,20 +15,27 @@ export default function PackagePane({ id }: { id: string }) {
   const navigate = useNavigate();
   const pkg = useGraphStore((s) => s.byId.get(id));
   const nodes = useGraphStore((s) => s.graph?.nodes);
+  const totals = useGraphStore((s) => s.totals);
   const removable = useGraphStore((s) => s.counts.removable);
 
-  const topNeeded = useMemo(() => hubs(nodes ?? [], 1)[0], [nodes]);
+  const topNeeded = useMemo(
+    () => hubs(nodes ?? [], totals, 1)[0],
+    [nodes, totals],
+  );
   const topDemanding = useMemo(
-    () => demanding(nodes ?? [], 1)[0],
-    [nodes],
+    () => demanding(nodes ?? [], totals, 1)[0],
+    [nodes, totals],
   );
 
-  function quick(
-    kind: "removable" | "most-needed" | "most-demanding",
-  ) {
-    uiActions.quick(kind);
+  function reviewRemovable() {
+    uiActions.showRemovable();
     const first = filterPackages(nodes ?? [], useUiStore.getState()).items[0];
     if (first) navigate(pkgPath(first.id));
+  }
+
+  function open(pkgId: string) {
+    uiActions.clearFilters();
+    navigate(pkgPath(pkgId));
   }
 
   if (pkg) return <PackageDetail pkg={pkg} />;
@@ -48,7 +55,7 @@ export default function PackagePane({ id }: { id: string }) {
         </p>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <button type="button" disabled={removable === 0} onClick={() => quick("removable")} className={card}>
+          <button type="button" disabled={removable === 0} onClick={reviewRemovable} className={card}>
             <span className="block text-sm font-semibold">
               {removable ? `Review ${plural(removable, "removable package")}` : "Nothing removable"}
             </span>
@@ -57,24 +64,16 @@ export default function PackagePane({ id }: { id: string }) {
             </span>
           </button>
 
-          <button type="button" disabled={!topNeeded} onClick={() => quick("most-needed")} className={card}>
-            <span className="block text-sm font-semibold">Most needed packages</span>
-            <span className="mt-1 block text-xs text-muted">The ones lots of other packages rely on.</span>
-            {topNeeded && (
-              <span className="mt-2 block text-xs">
-                <span className="font-mono">{topNeeded.name}</span> is needed by {topNeeded.needed_by.length}
-              </span>
-            )}
+          <button type="button" disabled={!topNeeded} onClick={() => topNeeded && open(topNeeded.id)} className={card}>
+            <span className="block text-sm font-semibold">Most needed package</span>
+            <span className="mt-1 block text-xs text-muted">The one the most others rest on.</span>
+            {topNeeded && <span className="mt-2 block font-mono text-xs">{topNeeded.name}</span>}
           </button>
 
-          <button type="button" disabled={!topDemanding} onClick={() => quick("most-demanding")} className={card}>
-            <span className="block text-sm font-semibold">Most demanding packages</span>
-            <span className="mt-1 block text-xs text-muted">The ones that need the most other packages.</span>
-            {topDemanding && (
-              <span className="mt-2 block text-xs">
-                <span className="font-mono">{topDemanding.name}</span> needs {topDemanding.needs.length}
-              </span>
-            )}
+          <button type="button" disabled={!topDemanding} onClick={() => topDemanding && open(topDemanding.id)} className={card}>
+            <span className="block text-sm font-semibold">Most demanding package</span>
+            <span className="mt-1 block text-xs text-muted">The one that rests on the most others.</span>
+            {topDemanding && <span className="mt-2 block font-mono text-xs">{topDemanding.name}</span>}
           </button>
         </div>
       </div>

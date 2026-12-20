@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { totalsOf } from "./analysis";
 import { demanding, footprints, hubs, summarize } from "./insights";
 import { build, pkg, exe } from "./testing";
 
@@ -49,7 +50,7 @@ describe("footprints", () => {
 });
 
 describe("hubs", () => {
-  test("most depended-on first", () => {
+  test("most depended-on first, ties by name, skipping unused packages", () => {
     const g = build(
       pkg("a", { needs: ["z", "y"] }),
       pkg("b", { needs: ["z", "y"] }),
@@ -57,12 +58,26 @@ describe("hubs", () => {
       pkg("y"),
       pkg("z"),
     );
-    expect(hubs([...g.values()]).map((p) => p.id)).toEqual(["z", "y"]);
+    const all = [...g.values()];
+    expect(hubs(all, totalsOf(g)).map((p) => p.id)).toEqual(["z", "y"]);
+    expect(hubs(all, totalsOf(g), 1)).toHaveLength(1);
+  });
+
+  test("counts indirect dependents too", () => {
+    const g = build(
+      pkg("a", { needs: ["b"] }),
+      pkg("b", { needs: ["c"] }),
+      pkg("c"),
+    );
+    expect(hubs([...g.values()], totalsOf(g)).map((p) => p.id)).toEqual([
+      "c",
+      "b",
+    ]);
   });
 });
 
 describe("demanding", () => {
-  test("needs the most others first, ties by name, skipping packages with no dependencies", () => {
+  test("rests on the most others first, ties by name, skipping packages with no dependencies", () => {
     const g = build(
       pkg("big", { needs: ["x", "y", "z"] }),
       pkg("mid", { needs: ["x", "y"] }),
@@ -71,11 +86,24 @@ describe("demanding", () => {
       pkg("y"),
       pkg("z"),
     );
-    expect(demanding([...g.values()]).map((p) => p.id)).toEqual([
+    const all = [...g.values()];
+    expect(demanding(all, totalsOf(g)).map((p) => p.id)).toEqual([
       "big",
       "also-mid",
       "mid",
     ]);
-    expect(demanding([...g.values()], 1)).toHaveLength(1);
+    expect(demanding(all, totalsOf(g), 1)).toHaveLength(1);
+  });
+
+  test("counts indirect dependencies too", () => {
+    const g = build(
+      pkg("a", { needs: ["b"] }),
+      pkg("b", { needs: ["c"] }),
+      pkg("c"),
+    );
+    expect(demanding([...g.values()], totalsOf(g)).map((p) => p.id)).toEqual([
+      "a",
+      "b",
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 import type { Graph } from "./types";
 
-const GRAPH_VERSION = 3;
+const GRAPH_VERSION = 4;
 
 async function request(path: string, init?: RequestInit): Promise<Graph> {
   const res = await fetch(path, init);

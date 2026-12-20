@@ -3,6 +3,7 @@ import {
   reach,
   reachableFromRoots,
   type PkgMap,
+  type Totals,
 } from "./analysis";
 import type { Pkg } from "./types";
 
@@ -65,25 +66,30 @@ export function footprints(byId: PkgMap): FootprintRow[] {
   );
 }
 
-export function hubs(nodes: readonly Pkg[], limit = 10): Pkg[] {
+type TotalsMap = ReadonlyMap<string, Totals>;
+
+/** The packages the most others rest on, directly or through other packages. */
+export function hubs(
+  nodes: readonly Pkg[],
+  totals: TotalsMap,
+  limit = 10,
+): Pkg[] {
+  const n = (p: Pkg) => totals.get(p.id)?.neededBy ?? 0;
   return nodes
-    .filter((p) => p.needed_by.length > 0)
-    .sort(
-      (a, b) =>
-        b.needed_by.length - a.needed_by.length ||
-        a.name.localeCompare(b.name),
-    )
+    .filter((p) => n(p) > 0)
+    .sort((a, b) => n(b) - n(a) || a.name.localeCompare(b.name))
     .slice(0, limit);
 }
 
-/** The packages that need the most others. */
-export function demanding(nodes: readonly Pkg[], limit = 10): Pkg[] {
+/** The packages that rest on the most others, directly or through other packages. */
+export function demanding(
+  nodes: readonly Pkg[],
+  totals: TotalsMap,
+  limit = 10,
+): Pkg[] {
+  const n = (p: Pkg) => totals.get(p.id)?.needs ?? 0;
   return nodes
-    .filter((p) => p.needs.length > 0)
-    .sort(
-      (a, b) =>
-        b.needs.length - a.needs.length ||
-        a.name.localeCompare(b.name),
-    )
+    .filter((p) => n(p) > 0)
+    .sort((a, b) => n(b) - n(a) || a.name.localeCompare(b.name))
     .slice(0, limit);
 }

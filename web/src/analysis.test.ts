@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { reach, removalImpact } from "./analysis";
+import { reach, removalImpact, totalsOf } from "./analysis";
 import { build, pkg } from "./testing";
 
 const obj = (m: Map<string, number>) => Object.fromEntries(m);
@@ -68,13 +68,23 @@ describe("removalImpact", () => {
   });
 
   test("removing a cask frees the formulae only it needed", () => {
-    const g = build(
-      pkg("cask:app", { type: "cask", needs: ["x"] }),
-      pkg("x"),
-    );
+    const g = build(pkg("cask:app", { type: "cask", needs: ["x"] }), pkg("x"));
     expect(removalImpact(g, "cask:app")).toEqual({
       breaks: [],
       freed: ["x"],
     });
+  });
+});
+
+describe("totalsOf", () => {
+  test("counts everything reachable each way", () => {
+    const g = build(
+      pkg("a", { needs: ["b"] }),
+      pkg("b", { needs: ["c"] }),
+      pkg("c"),
+    );
+    expect(totalsOf(g).get("a")).toEqual({ needs: 2, neededBy: 0 });
+    expect(totalsOf(g).get("b")).toEqual({ needs: 1, neededBy: 1 });
+    expect(totalsOf(g).get("c")).toEqual({ needs: 0, neededBy: 2 });
   });
 });

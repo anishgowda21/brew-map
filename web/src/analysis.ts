@@ -72,10 +72,25 @@ export function removalImpact(byId: PkgMap, id: string): RemovalImpact {
   const stillNeeded = reachableFromRoots(byId, gone);
   // `removable` comes from the server, so that rule lives in one place (Go's markRemovable).
   const freed = [...byId.values()]
-    .filter(
-      (p) =>
-        !gone.has(p.id) && !stillNeeded.has(p.id) && !p.removable,
-    )
+    .filter((p) => !gone.has(p.id) && !stillNeeded.has(p.id) && !p.removable)
     .map((p) => p.id);
   return { breaks: breaks.sort(), freed: freed.sort() };
+}
+
+export interface Totals {
+  /** Everything it needs, following links all the way down. */
+  needs: number;
+  /** Everything that needs it, following links all the way up. */
+  neededBy: number;
+}
+
+export function totalsOf(byId: PkgMap): Map<string, Totals> {
+  const out = new Map<string, Totals>();
+  for (const id of byId.keys()) {
+    out.set(id, {
+      needs: reach(byId, id, "needs").size,
+      neededBy: reach(byId, id, "needed_by").size,
+    });
+  }
+  return out;
 }

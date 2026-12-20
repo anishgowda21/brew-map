@@ -33,19 +33,13 @@ export const uiActions = {
   clearFilters: () =>
     set({ query: "", status: "all", type: "all", provides: "all" }),
 
-  /** Jump-start shortcuts from the empty detail pane. */
-  quick: (kind: "removable" | "most-needed" | "most-demanding") =>
+  /** The "review removable packages" shortcut. */
+  showRemovable: () =>
     set({
       query: "",
       type: "all",
       provides: "all",
-      status: kind === "removable" ? "removable" : "all",
-      sort:
-        kind === "removable"
-          ? { key: "name", dir: 1 }
-          : {
-              key: kind === "most-needed" ? "needed_by" : "needs",
-              dir: -1,
-            },
+      status: "removable",
+      sort: { key: "name", dir: 1 },
     }),
 };

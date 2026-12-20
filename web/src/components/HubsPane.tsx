@@ -51,8 +51,15 @@ function RankList({
 
 export default function HubsPane() {
   const nodes = useGraphStore((s) => s.graph?.nodes);
-  const needed = useMemo(() => hubs(nodes ?? [], 15), [nodes]);
-  const demanders = useMemo(() => demanding(nodes ?? [], 15), [nodes]);
+  const totals = useGraphStore((s) => s.totals);
+  const needed = useMemo(
+    () => hubs(nodes ?? [], totals, 15),
+    [nodes, totals],
+  );
+  const demanders = useMemo(
+    () => demanding(nodes ?? [], totals, 15),
+    [nodes, totals],
+  );
 
   return (
     <Pane>
@@ -60,18 +67,18 @@ export default function HubsPane() {
         <RankList
           id="hubs-h"
           title="Most depended on"
-          blurb="The packages the most other packages need. Removing any of these would ripple the furthest."
+          blurb="The packages the most others rest on, directly or through other packages. Removing one of these would ripple the furthest."
           empty="No package depends on another."
           items={needed}
-          count={(p) => p.needed_by.length}
+          count={(p) => totals.get(p.id)?.neededBy ?? 0}
         />
         <RankList
           id="demanding-h"
           title="Most demanding"
-          blurb="The packages that need the most others. These pull the most onto your machine."
+          blurb="The packages that rest on the most others, directly or through other packages. These pull the most onto your machine."
           empty="No package needs another."
           items={demanders}
-          count={(p) => p.needs.length}
+          count={(p) => totals.get(p.id)?.needs ?? 0}
         />
       </div>
     </Pane>
