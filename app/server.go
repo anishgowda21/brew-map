@@ -1,6 +1,7 @@
 package main
 
 import (
+	"brew-map/app/web"
 	"context"
 	"encoding/json/v2"
 	"log"
@@ -41,7 +42,7 @@ func newHandler(store *Store) http.Handler {
 		}
 		writeRaw(w, http.StatusOK, data)
 	})
-
+	mux.Handle("/", web.Handler())
 	cop := http.NewCrossOriginProtection()
 	return secure(cop.Handler(mux))
 }

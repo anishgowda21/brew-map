@@ -34,3 +34,8 @@ go.work.sum
 .vscode/
 *.swp
 *.swo
+app/web/dist/*
+!app/web/dist/.gitkeep
+
+# Built binary
+/brew-map
