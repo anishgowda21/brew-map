@@ -1,6 +1,7 @@
 WEB_DIR   := web
 EMBED_DIR := app/web/dist
 BIN       := brew-map
+VERSION   := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 .PHONY: all build web test run clean
 
@@ -13,7 +14,7 @@ web:
 	cp -R $(WEB_DIR)/dist/. $(EMBED_DIR)/
 
 build: web
-	go build -o $(BIN) ./app
+	go build -ldflags "-s -w -X main.version=$(VERSION)" -o $(BIN) ./app
 
 test:
 	cd $(WEB_DIR) && bun test
